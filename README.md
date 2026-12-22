@@ -1,6 +1,6 @@
-# Mtaa — Kinzudi 3D Plot, Road Width & Construction Budget Planner
+# Mtaa — Kinzudi 3D Plot, Road Width & Drainage Planner
 
-Interactive Three.js 3D neighborhood planner for Kinzudi, Dar es Salaam (`-6.714881, 39.1761432`), mapping compound plots, houses, measured road corridor widths, SRTM 30m elevation/drainage slope, and construction cost estimates.
+Interactive Three.js 3D neighborhood planner for Kinzudi, Dar es Salaam (`-6.714881, 39.1761432`), mapping compound plots, houses, estimated road corridor widths and drainage slopes from 30 m SRTM elevation data.
 
 ## Features
 - **3D Neighborhood Model (`index.html`)**: 18 digitized compound plots (15 directly fronting the proposed roads), 99 buildings (24 core digitized houses + 75 surrounding OpenStreetMap footprints), and surrounding unpaved tracks.
@@ -12,10 +12,10 @@ Interactive Three.js 3D neighborhood planner for Kinzudi, Dar es Salaam (`-6.714
   - `R-4A` East Branch (Walled Section): `49.0 m` (`4.8–5.6 m` wall-to-wall)
   - `R-4B` East Branch (Swale & Trees Outfall): `34.2 m` (`3.5–4.6 m` usable)
 - **Elevation & Stormwater Drainage**: Draped over SRTM 30m elevation data (`87–113 m` ASL) showing macro slope northward along `R-2` and eastward along `R-3`/`R-4` into the eastern vegetated drainage swale (`~95.5 m` outfall).
-- **Live Construction Budget & BoQ Export**: Compare Murram/Gravel, Interlocking Cabros Pavers, Reinforced Concrete (150 mm C25), and Asphalt Tarmac with editable TZS/USD unit rates, per-plot cost sharing, and CSV export.
+- **Road Details** — Choose a surface, carriageway width and drainage layout. Export segment measurements and quantities as CSV.
 
 ## Files
-- `index.html` — Self-contained Three.js 3D planner and BoQ calculator
+- `index.html` — Self-contained Three.js 3D planner with CSV export
 - `site_data.js` — Structured geometry, elevation grid, and road metadata
 - `esri_wayback_kinzudi_2025-01-18.png` — Esri World Imagery reference capture (`2025-01-18`)
 

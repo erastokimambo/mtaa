@@ -86,12 +86,11 @@
     /* Form controls */
     .field { margin-bottom: 9px; }
     .field label { display: flex; justify-content: space-between; font-size: 11.5px; color: #cbd5e1; margin-bottom: 4px; }
-    .field select, .field input[type="number"], .field input[type="range"] {
+    .field select, .field input[type="range"] {
       width: 100%; background: rgba(15, 23, 42, 0.9); color: var(--text);
       border: 1px solid var(--panel-border); border-radius: 6px; padding: 6px 8px; font-size: 12px;
     }
     .field input[type="range"] { padding: 0; height: 6px; accent-color: var(--accent); }
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
     /* Segment table */
     .seg-card {
@@ -109,9 +108,8 @@
     .badge.warn { background: rgba(245,158,11,0.2); color: #fbbf24; }
     .badge.tight { background: rgba(239,68,68,0.2); color: #f87171; }
 
-    /* Budget breakdown */
+    /* Quantity breakdown */
     .boq-line { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px; border-bottom: 1px dashed rgba(148,163,184,0.14); }
-    .boq-line.total { font-weight: 700; font-size: 13.5px; color: #fff; border-top: 1px solid var(--panel-border); border-bottom: none; padding-top: 8px; margin-top: 4px; }
 
     /* Bottom-left inspector & legend */
     .bottom-left {
@@ -169,7 +167,7 @@
 
   <div class="topbar">
     <div>
-      <h1>Kinzudi 3D Plot, House &amp; Road Budget Planner</h1>
+      <h1>Kinzudi 3D Plot, House &amp; Road Planner</h1>
       <div class="sub">Lat -6.714881, Lon 39.1761432 &bull; Dar es Salaam &bull; SRTM 30m Elevation + Measured Corridors</div>
     </div>
     <div class="cam-btns">
@@ -207,12 +205,12 @@
 
   <aside class="sidebar">
     <div class="tabs">
-      <div class="tab active" data-tab="budget">Budget &amp; Specs</div>
+      <div class="tab active" data-tab="details">Road Details</div>
       <div class="tab" data-tab="widths">Road Widths (6)</div>
       <div class="tab" data-tab="drainage">Drainage &amp; Plots</div>
     </div>
 
-    <div class="panel-body" id="tab-budget">
+    <div class="panel-body" id="tab-details">
       <div class="panel-section">
         <div class="kpi-grid">
           <div class="kpi">
@@ -224,16 +222,6 @@
             <div class="k-lbl">Paved Area</div>
             <div class="k-val" id="kpi-area">— m²</div>
             <div class="k-sub" id="kpi-avgw">Avg width — m</div>
-          </div>
-          <div class="kpi">
-            <div class="k-lbl">Estimated Budget</div>
-            <div class="k-val" id="kpi-tzs">— M TZS</div>
-            <div class="k-sub" id="kpi-usd">≈ $— USD</div>
-          </div>
-          <div class="kpi">
-            <div class="k-lbl">Cost / Fronting Plot</div>
-            <div class="k-val" id="kpi-plot">— M TZS</div>
-            <div class="k-sub" id="kpi-plot-sub">Split across 15 plots</div>
           </div>
         </div>
       </div>
@@ -267,34 +255,13 @@
             <option value="smart">Double-side where ≥4.8 m wide + single where tight</option>
           </select>
         </div>
-        <div class="row-2">
-          <div class="field">
-            <label><span>Paving Rate (TZS/m²)</span></label>
-            <input type="number" id="rate-pave" value="125000" step="5000" min="10000" />
-          </div>
-          <div class="field">
-            <label><span>Drain Rate (TZS/m)</span></label>
-            <input type="number" id="rate-drain" value="120000" step="5000" min="0" />
-          </div>
-        </div>
-        <div class="row-2">
-          <div class="field">
-            <label><span>Contingency (%)</span></label>
-            <input type="number" id="rate-cont" value="10" step="1" min="0" max="40" />
-          </div>
-          <div class="field">
-            <label><span>FX (TZS / 1 USD)</span></label>
-            <input type="number" id="rate-fx" value="2650" step="50" min="1000" />
-          </div>
-        </div>
       </div>
 
       <div class="panel-section">
         <div class="sec-title">Bill of Quantities Summary</div>
         <div id="boq-breakdown"></div>
         <div style="margin-top:10px; display:flex; gap:8px;">
-          <button class="btn primary" id="btn-export-csv" style="flex:1;">Export BoQ (.csv)</button>
-          <button class="btn" id="btn-reset-rates">Reset Rates</button>
+          <button class="btn primary" id="btn-export-csv" style="flex:1;">Export Details (.csv)</button>
         </div>
       </div>
     </div>
@@ -5937,10 +5904,10 @@ window.SITE_DATA = {
       refreshPlotNamesUI();
     }
     const PRESETS = {
-      murram:   { paveRate: 45000,  drainRate: 85000,  color: 0xc28e5c, roughness: 0.95, label: 'Compacted Murram' },
-      cabros:   { paveRate: 125000, drainRate: 120000, color: 0x64748b, roughness: 0.85, label: 'Cabros Pavers' },
-      concrete: { paveRate: 155000, drainRate: 120000, color: 0x94a3b8, roughness: 0.80, label: 'Reinforced Concrete' },
-      tarmac:   { paveRate: 185000, drainRate: 130000, color: 0x334155, roughness: 0.72, label: 'Asphalt Tarmac' }
+      murram:   { color: 0xc28e5c, roughness: 0.95, label: 'Compacted Murram' },
+      cabros:   { color: 0x64748b, roughness: 0.85, label: 'Cabros Pavers' },
+      concrete: { color: 0x94a3b8, roughness: 0.80, label: 'Reinforced Concrete' },
+      tarmac:   { color: 0x334155, roughness: 0.72, label: 'Asphalt Tarmac' }
     };
 
     // --- Elevation interpolation from SRTM 30m grid ---
@@ -6367,17 +6334,8 @@ window.SITE_DATA = {
       });
     }
 
-    // --- Budget & BoQ Calculation ---
-    function formatTZS(val) {
-      if (val >= 1e6) return (val / 1e6).toFixed(2) + ' M';
-      return Math.round(val).toLocaleString();
-    }
-
-    function computeBudget() {
-      const ratePave = parseFloat(document.getElementById('rate-pave').value) || 0;
-      const rateDrain = parseFloat(document.getElementById('rate-drain').value) || 0;
-      const contPct = (parseFloat(document.getElementById('rate-cont').value) || 0) / 100;
-      const fx = parseFloat(document.getElementById('rate-fx').value) || 2650;
+    // Road quantities for the sidebar and CSV
+    function updateRoadDetails() {
       const drainMode = document.getElementById('drain-mode').value;
 
       let totalLen = 0, totalArea = 0, totalDrainLen = 0;
@@ -6392,12 +6350,10 @@ window.SITE_DATA = {
         if (drainMode === 'single') dLen = seg.length;
         else if (drainMode === 'smart') dLen = seg.corridorWidthMin >= 4.8 ? seg.length * 2 : seg.length;
 
-        const paveCost = area * ratePave;
-        const drainCost = dLen * rateDrain;
         totalLen += seg.length;
         totalArea += area;
         totalDrainLen += dLen;
-        segRows.push({ seg, w, area, dLen, paveCost, drainCost, total: paveCost + drainCost });
+        segRows.push({ seg, w, area, dLen });
       }
 
       const warnEl = document.getElementById('width-warning');
@@ -6408,33 +6364,19 @@ window.SITE_DATA = {
         warnEl.style.display = 'none';
       }
 
-      const pavingSub = totalArea * ratePave;
-      const drainSub = totalDrainLen * rateDrain;
-      const clearingSub = totalLen * 12000; // bush clearing, grading & compaction prep
-      const outfallSub = drainMode === 'none' ? 0 : 3500000; // catch-pit + stone-pitched outfall + gate culvert slab
-      const subtotal = pavingSub + drainSub + clearingSub + outfallSub;
-      const contingency = subtotal * contPct;
-      const grandTotal = subtotal + contingency;
-
-      const frontingCount = DATA.plots.filter(p => p.frontingTarget).length || 14;
+      const frontingCount = DATA.plots.filter(p => p.frontingTarget).length;
       document.getElementById('kpi-len').textContent = `${totalLen.toFixed(1)} m`;
-      document.getElementById('kpi-area').textContent = `${Math.round(totalArea)} m²`;
+      document.getElementById('kpi-area').textContent = `${totalArea.toFixed(1)} m²`;
       document.getElementById('kpi-avgw').textContent = `Avg width ${(totalArea / totalLen).toFixed(2)} m`;
-      document.getElementById('kpi-tzs').textContent = `${formatTZS(grandTotal)} TZS`;
-      document.getElementById('kpi-usd').textContent = `≈ $${Math.round(grandTotal / fx).toLocaleString()} USD`;
-      document.getElementById('kpi-plot').textContent = `${formatTZS(grandTotal / frontingCount)} TZS`;
-      document.getElementById('kpi-plot-sub').textContent = `Split across ${frontingCount} plots`;
       document.getElementById('leg-front-cnt').textContent = frontingCount;
       document.getElementById('width-mode-lbl').textContent = document.getElementById('width-mode').value === 'auto' ? 'Auto-fit' : `${document.getElementById('width-mode').value} m`;
 
       const surfLabel = PRESETS[document.getElementById('surface-type').value].label;
       document.getElementById('boq-breakdown').innerHTML = `
-        <div class="boq-line"><span>1. Site Clearing &amp; Grading (${totalLen.toFixed(0)} m)</span><span>${Math.round(clearingSub).toLocaleString()}</span></div>
-        <div class="boq-line"><span>2. ${surfLabel} (${Math.round(totalArea)} m²)</span><span>${Math.round(pavingSub).toLocaleString()}</span></div>
-        <div class="boq-line"><span>3. Lined Storm Drains (${totalDrainLen.toFixed(0)} m)</span><span>${Math.round(drainSub).toLocaleString()}</span></div>
-        <div class="boq-line"><span>4. Catch-pit &amp; Swale Outfall</span><span>${Math.round(outfallSub).toLocaleString()}</span></div>
-        <div class="boq-line"><span>5. Contingency (${(contPct * 100).toFixed(0)}%)</span><span>${Math.round(contingency).toLocaleString()}</span></div>
-        <div class="boq-line total"><span>Total (TZS)</span><span>${Math.round(grandTotal).toLocaleString()} TZS</span></div>
+        <div class="boq-line"><span>Site clearing &amp; grading</span><span>${totalLen.toFixed(1)} m</span></div>
+        <div class="boq-line"><span>${surfLabel}</span><span>${totalArea.toFixed(1)} m²</span></div>
+        <div class="boq-line"><span>Lined storm drains</span><span>${totalDrainLen.toFixed(1)} m</span></div>
+        ${drainMode === 'none' ? '' : '<div class="boq-line"><span>Catch-pit &amp; swale outfall</span><span>1 set</span></div>'}
       `;
 
       // Update Segment List tab
@@ -6455,7 +6397,6 @@ window.SITE_DATA = {
             </div>
             <div class="seg-meta">
               <span>${s.slopeNote}</span>
-              <span><b>${formatTZS(r.total)} TZS</b></span>
             </div>
           </div>
         `;
@@ -6467,7 +6408,7 @@ window.SITE_DATA = {
           if (!seg) return;
           selectedSegmentId = seg.id;
           buildTargetRoads();
-          computeBudget();
+          updateRoadDetails();
           const mid = seg.pts[Math.floor(seg.pts.length / 2)];
           const ty = getY(mid[0], mid[1]);
           controls.target.set(mid[0], ty, mid[1]);
@@ -6477,7 +6418,28 @@ window.SITE_DATA = {
         });
       });
 
-      window._latestBoQ = { segRows, totalLen, totalArea, totalDrainLen, clearingSub, pavingSub, drainSub, outfallSub, contingency, grandTotal, fx };
+      document.getElementById('btn-export-csv').onclick = () => {
+        const surface = document.getElementById('surface-type').selectedOptions[0].text;
+        const drainage = document.getElementById('drain-mode').selectedOptions[0].text;
+        const rows = [
+          ['Segment ID', 'Name', 'Length (m)', 'Min Corridor Width (m)', 'Max Corridor Width (m)', 'Planned Road Width (m)', 'Paved Area (m²)', 'Lined Drain Length (m)', 'Slope Note', 'Surface', 'Drainage'],
+          ...segRows.map(({seg, w, area, dLen}) => [
+            seg.id, seg.name, seg.length, seg.corridorWidthMin, seg.corridorWidthMax, w,
+            area.toFixed(2), dLen.toFixed(1), seg.slopeNote, surface, drainage
+          ]),
+          ['Total', '', totalLen.toFixed(1), '', '', '', totalArea.toFixed(2), totalDrainLen.toFixed(1), '', '', ''],
+          [],
+          ['Site clearing and grading (m)', totalLen.toFixed(1)],
+          ['Catch-pit and swale outfall (sets)', drainMode === 'none' ? 0 : 1]
+        ];
+        const quote = value => '"' + String(value).replaceAll('"', '""') + '"';
+        const csv = rows.map(row => row.map(quote).join(',')).join('\r\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+        a.download = 'kinzudi_road_details.csv';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      };
     }
 
     // Plots summary & inline renaming
@@ -6544,60 +6506,17 @@ window.SITE_DATA = {
       buildHouses();
       buildSurroundingRoads();
       buildTargetRoads();
-      computeBudget();
+      updateRoadDetails();
     }
     rebuildAll();
 
     // --- Event Listeners ---
-    document.getElementById('surface-type').addEventListener('change', (e) => {
-      const p = PRESETS[e.target.value];
-      document.getElementById('rate-pave').value = p.paveRate;
-      document.getElementById('rate-drain').value = p.drainRate;
-      buildTargetRoads();
-      computeBudget();
-    });
-    ['width-mode', 'drain-mode'].forEach(id => {
+    ['surface-type', 'width-mode', 'drain-mode'].forEach(id => {
       document.getElementById(id).addEventListener('change', () => {
         buildTargetRoads();
-        computeBudget();
+        updateRoadDetails();
       });
     });
-    ['rate-pave', 'rate-drain', 'rate-cont', 'rate-fx'].forEach(id => {
-      document.getElementById(id).addEventListener('input', computeBudget);
-    });
-
-    document.getElementById('btn-reset-rates').addEventListener('click', () => {
-      const p = PRESETS[document.getElementById('surface-type').value];
-      document.getElementById('rate-pave').value = p.paveRate;
-      document.getElementById('rate-drain').value = p.drainRate;
-      document.getElementById('rate-cont').value = 10;
-      document.getElementById('rate-fx').value = 2650;
-      computeBudget();
-    });
-
-    document.getElementById('btn-export-csv').addEventListener('click', () => {
-      const b = window._latestBoQ;
-      if (!b) return;
-      const rows = [
-        ['Segment ID', 'Name', 'Length (m)', 'Min Corridor Width (m)', 'Max Corridor Width (m)', 'Planned Road Width (m)', 'Paved Area (sqm)', 'Drain Length (m)', 'Paving + Drain Cost (TZS)', 'Slope Note'],
-        ...b.segRows.map(r => [r.seg.id, `"${r.seg.name}"`, r.seg.length, r.seg.corridorWidthMin, r.seg.corridorWidthMax, r.w.toFixed(1), r.area.toFixed(1), r.dLen.toFixed(1), Math.round(r.total), `"${r.seg.slopeNote}"`]),
-        [],
-        ['Summary Item', '', '', '', '', '', '', '', 'Amount (TZS)', 'Amount (USD)'],
-        ['Site Clearing & Grading', '', '', '', '', '', '', '', Math.round(b.clearingSub), Math.round(b.clearingSub / b.fx)],
-        ['Roadway Paving', '', '', '', '', '', '', '', Math.round(b.pavingSub), Math.round(b.pavingSub / b.fx)],
-        ['Lined Storm Drains', '', '', '', '', '', '', '', Math.round(b.drainSub), Math.round(b.drainSub / b.fx)],
-        ['Swale Outfall & Catch-pit', '', '', '', '', '', '', '', Math.round(b.outfallSub), Math.round(b.outfallSub / b.fx)],
-        ['Contingency', '', '', '', '', '', '', '', Math.round(b.contingency), Math.round(b.contingency / b.fx)],
-        ['GRAND TOTAL', '', b.totalLen.toFixed(1), '', '', '', Math.round(b.totalArea), b.totalDrainLen.toFixed(1), Math.round(b.grandTotal), Math.round(b.grandTotal / b.fx)]
-      ];
-      const csv = rows.map(r => r.join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'kinzudi_road_boq.csv';
-      a.click();
-    });
-
     // Exaggeration slider
     document.getElementById('exag-slider').addEventListener('input', (e) => {
       vertExag = parseFloat(e.target.value);
@@ -6619,7 +6538,7 @@ window.SITE_DATA = {
       t.addEventListener('click', () => {
         document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
         t.classList.add('active');
-        ['budget', 'widths', 'drainage'].forEach(name => {
+        ['details', 'widths', 'drainage'].forEach(name => {
           document.getElementById(`tab-${name}`).style.display = t.dataset.tab === name ? 'block' : 'none';
         });
       });
@@ -6686,7 +6605,7 @@ window.SITE_DATA = {
           if (ud.segId) {
             selectedSegmentId = ud.segId;
             buildTargetRoads();
-            computeBudget();
+            updateRoadDetails();
           }
         }
       }
