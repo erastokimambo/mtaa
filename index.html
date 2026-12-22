@@ -5919,6 +5919,23 @@ window.SITE_DATA = {
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
     const DATA = window.SITE_DATA;
+    const STORAGE_KEY = 'mtaa_plot_names_v1';
+    let customPlotNames = {};
+    try { customPlotNames = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch {}
+
+    function getPlotShortName(plot) {
+      return (customPlotNames[plot.id] && customPlotNames[plot.id].trim()) || plot.id;
+    }
+    function getPlotFullName(plot) {
+      return (customPlotNames[plot.id] && customPlotNames[plot.id].trim()) || plot.label;
+    }
+    function saveCustomPlotName(plotId, newName) {
+      const clean = (newName || '').trim();
+      if (!clean || clean === plotId) delete customPlotNames[plotId];
+      else customPlotNames[plotId] = clean;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(customPlotNames)); } catch {}
+      refreshPlotNamesUI();
+    }
     const PRESETS = {
       murram:   { paveRate: 45000,  drainRate: 85000,  color: 0xc28e5c, roughness: 0.95, label: 'Compacted Murram' },
       cabros:   { paveRate: 125000, drainRate: 120000, color: 0x64748b, roughness: 0.85, label: 'Cabros Pavers' },
@@ -6127,8 +6144,9 @@ window.SITE_DATA = {
         const padMesh = new THREE.Mesh(padGeo, padMat);
         padMesh.userData = {
           kind: 'Plot',
-          title: plot.label,
-          details: `Parcel ID: ${plot.id}<br>Area: ~${plot.areaSqm} m²<br>Road Frontage: ${plot.frontingTarget ? '<b>Yes (shares road benefit)</b>' : 'Adjacent / Secondary'}<br>Avg Elev: ${getRawElev(cxp, czp).toFixed(1)} m ASL`
+          plotId: plot.id,
+          title: getPlotFullName(plot),
+          details: `Original ID: ${plot.id}<br>Area: ~${plot.areaSqm} m²<br>Road Frontage: ${plot.frontingTarget ? '<b>Yes (shares road benefit)</b>' : 'Adjacent / Secondary'}<br>Avg Elev: ${getRawElev(cxp, czp).toFixed(1)} m ASL`
         };
         plotsGroup.add(padMesh);
         pickables.push(padMesh);
@@ -6153,7 +6171,7 @@ window.SITE_DATA = {
 
         if (plot.frontingTarget) {
           labelAnchors.push({
-            id: plot.id, text: `${plot.id}`, cls: 'plot',
+            id: plot.id, text: getPlotShortName(plot), cls: 'plot',
             pos: new THREE.Vector3(cxp, baseY + 2.5, czp)
           });
         }
@@ -6462,11 +6480,60 @@ window.SITE_DATA = {
       window._latestBoQ = { segRows, totalLen, totalArea, totalDrainLen, clearingSub, pavingSub, drainSub, outfallSub, contingency, grandTotal, fx };
     }
 
-    // Plots summary
-    const frontingPlots = DATA.plots.filter(p => p.frontingTarget);
-    document.getElementById('plots-summary').innerHTML =
-      `Mapped <b>${DATA.plots.length} compound plots</b> (${frontingPlots.length} directly fronting the proposed roads) and <b>${DATA.coreHouses.length + DATA.outerHouses.length} houses</b> across the neighborhood.<br><br>` +
-      frontingPlots.map(p => `&bull; <b>${p.id}</b>: ${p.label} (~${p.areaSqm} m²)`).join('<br>');
+    // Plots summary & inline renaming
+    function renderPlotsSummary() {
+      const frontingPlots = DATA.plots.filter(p => p.frontingTarget);
+      const rowsHtml = DATA.plots.map(p => `
+        <div style="display:flex; align-items:center; gap:6px; margin-bottom:6px;">
+          <span style="width:44px; font-weight:700; color:${p.frontingTarget ? '#34d399' : '#94a3b8'}; font-size:11px;">${p.id}</span>
+          <input type="text" class="plot-rename-inp" data-plot-id="${p.id}"
+            value="${(customPlotNames[p.id] || '').replace(/"/g, '&quot;')}"
+            placeholder="${p.label.replace(/"/g, '&quot;')}"
+            style="flex:1; background:rgba(15,23,42,0.9); color:#e2e8f0; border:1px solid rgba(148,163,184,0.25); border-radius:5px; padding:4px 7px; font-size:11.5px;" />
+          <span style="font-size:10px; color:#94a3b8; width:44px; text-align:right;">${p.areaSqm}m²</span>
+        </div>
+      `).join('');
+
+      document.getElementById('plots-summary').innerHTML =
+        `<div style="margin-bottom:8px; color:#94a3b8;">Mapped <b>${DATA.plots.length} plots</b> (${frontingPlots.length} fronting) &amp; <b>${DATA.coreHouses.length + DATA.outerHouses.length} houses</b>. Type custom names below (auto-saved in your browser):</div>` +
+        rowsHtml +
+        `<div style="display:flex; gap:6px; margin-top:8px;">
+          <button class="btn" id="btn-copy-plot-names" style="flex:1;">Copy Names List</button>
+          <button class="btn" id="btn-reset-plot-names">Reset Names</button>
+        </div>`;
+
+      document.querySelectorAll('.plot-rename-inp').forEach(inp => {
+        inp.addEventListener('change', (e) => saveCustomPlotName(e.target.dataset.plotId, e.target.value));
+      });
+      document.getElementById('btn-reset-plot-names').addEventListener('click', () => {
+        customPlotNames = {};
+        try { localStorage.removeItem(STORAGE_KEY); } catch {}
+        refreshPlotNamesUI();
+      });
+      document.getElementById('btn-copy-plot-names').addEventListener('click', () => {
+        const txt = DATA.plots.map(p => `${p.id}: ${getPlotFullName(p)}`).join('\n');
+        navigator.clipboard?.writeText(txt);
+        const b = document.getElementById('btn-copy-plot-names');
+        b.textContent = 'Copied!';
+        setTimeout(() => b.textContent = 'Copy Names List', 1500);
+      });
+    }
+
+    function refreshPlotNamesUI() {
+      // Update 3D plot label anchors & pickable metadata
+      for (const a of labelAnchors) {
+        const p = DATA.plots.find(x => x.id === a.id);
+        if (p) a.text = getPlotShortName(p);
+      }
+      for (const m of pickables) {
+        if (m.userData?.plotId) {
+          const p = DATA.plots.find(x => x.id === m.userData.plotId);
+          if (p) m.userData.title = getPlotFullName(p);
+        }
+      }
+      renderPlotsSummary();
+    }
+    renderPlotsSummary();
 
     // --- Rebuild Full Scene ---
     function rebuildAll() {
@@ -6596,8 +6663,26 @@ window.SITE_DATA = {
       if (hits.length > 0) {
         const ud = hits[0].object.userData;
         if (ud && ud.title) {
+          const renameHtml = ud.plotId ? `
+            <div style="margin-top:6px; display:flex; gap:5px;">
+              <input id="insp-plot-name" type="text" value="${(customPlotNames[ud.plotId] || '').replace(/"/g, '&quot;')}" placeholder="Rename ${ud.plotId}..."
+                style="flex:1; background:rgba(15,23,42,0.9); color:#e2e8f0; border:1px solid rgba(148,163,184,0.3); border-radius:5px; padding:4px 6px; font-size:11.5px;" />
+              <button class="btn primary" id="insp-plot-save" style="padding:4px 8px;">Save</button>
+            </div>` : '';
           document.getElementById('inspector-content').innerHTML =
-            `<div style="color:#38bdf8;font-weight:700;margin-bottom:3px;">${ud.kind}: ${ud.title}</div>${ud.details}`;
+            `<div style="color:#38bdf8;font-weight:700;margin-bottom:3px;">${ud.kind}: ${ud.title}</div>${ud.details}${renameHtml}`;
+          if (ud.plotId) {
+            const doSave = () => {
+              const v = document.getElementById('insp-plot-name').value;
+              saveCustomPlotName(ud.plotId, v);
+              const p = DATA.plots.find(x => x.id === ud.plotId);
+              if (p) {
+                document.getElementById('inspector-content').querySelector('div').textContent = `${ud.kind}: ${getPlotFullName(p)}`;
+              }
+            };
+            document.getElementById('insp-plot-save').addEventListener('click', doSave);
+            document.getElementById('insp-plot-name').addEventListener('keydown', ev => { if (ev.key === 'Enter') doSave(); });
+          }
           if (ud.segId) {
             selectedSegmentId = ud.segId;
             buildTargetRoads();
