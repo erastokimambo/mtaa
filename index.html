@@ -1,0 +1,6661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kinzudi Road, Plot & Drainage 3D Planner</title>
+  <style>
+    :root {
+      --bg: #0e131b;
+      --panel: rgba(17, 24, 35, 0.92);
+      --panel-border: rgba(148, 163, 184, 0.22);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 13px;
+    }
+    #canvas-wrap { position: fixed; inset: 0; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Top bar */
+    .topbar {
+      position: fixed; top: 12px; left: 12px; right: 392px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--panel); border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px); border-radius: 10px; padding: 10px 14px;
+      z-index: 10; pointer-events: auto;
+    }
+    .topbar h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.2px; }
+    .topbar .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .cam-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      background: rgba(51, 65, 85, 0.65); color: var(--text);
+      border: 1px solid var(--panel-border); border-radius: 6px;
+      padding: 5px 10px; font-size: 11.5px; cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: rgba(71, 85, 105, 0.85); border-color: var(--accent); }
+    .btn.active { background: rgba(56, 189, 248, 0.24); border-color: var(--accent); color: #fff; }
+    .btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; font-weight: 600; }
+    .btn.primary:hover { background: #0369a1; }
+
+    /* Right sidebar */
+    .sidebar {
+      position: fixed; top: 12px; right: 12px; bottom: 12px; width: 368px;
+      background: var(--panel); border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px); border-radius: 10px;
+      display: flex; flex-direction: column; overflow: hidden; z-index: 10;
+    }
+    .tabs {
+      display: flex; border-bottom: 1px solid var(--panel-border);
+      background: rgba(15, 23, 42, 0.6);
+    }
+    .tab {
+      flex: 1; padding: 10px 8px; text-align: center; cursor: pointer;
+      font-weight: 600; font-size: 12px; color: var(--muted);
+      border-bottom: 2px solid transparent;
+    }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(56,189,248,0.08); }
+    .panel-body { flex: 1; overflow-y: auto; padding: 12px 14px; }
+    .panel-section { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid rgba(148,163,184,0.14); }
+    .panel-section:last-child { border-bottom: none; margin-bottom: 0; }
+    .sec-title {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px;
+      color: var(--muted); font-weight: 700; margin-bottom: 8px;
+    }
+
+    /* Cards / KPIs */
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .kpi {
+      background: rgba(30, 41, 59, 0.65); border: 1px solid var(--panel-border);
+      border-radius: 8px; padding: 8px 10px;
+    }
+    .kpi .k-lbl { font-size: 10.5px; color: var(--muted); }
+    .kpi .k-val { font-size: 15px; font-weight: 700; margin-top: 2px; color: #fff; }
+    .kpi .k-sub { font-size: 10px; color: var(--accent); margin-top: 2px; }
+
+    /* Form controls */
+    .field { margin-bottom: 9px; }
+    .field label { display: flex; justify-content: space-between; font-size: 11.5px; color: #cbd5e1; margin-bottom: 4px; }
+    .field select, .field input[type="number"], .field input[type="range"] {
+      width: 100%; background: rgba(15, 23, 42, 0.9); color: var(--text);
+      border: 1px solid var(--panel-border); border-radius: 6px; padding: 6px 8px; font-size: 12px;
+    }
+    .field input[type="range"] { padding: 0; height: 6px; accent-color: var(--accent); }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    /* Segment table */
+    .seg-card {
+      background: rgba(30, 41, 59, 0.55); border: 1px solid var(--panel-border);
+      border-radius: 8px; padding: 8px 10px; margin-bottom: 7px; cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .seg-card:hover, .seg-card.selected { border-color: var(--accent); background: rgba(56,189,248,0.12); }
+    .seg-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 12px; }
+    .seg-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .badge {
+      display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 600;
+    }
+    .badge.ok { background: rgba(16,185,129,0.18); color: #34d399; }
+    .badge.warn { background: rgba(245,158,11,0.2); color: #fbbf24; }
+    .badge.tight { background: rgba(239,68,68,0.2); color: #f87171; }
+
+    /* Budget breakdown */
+    .boq-line { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px; border-bottom: 1px dashed rgba(148,163,184,0.14); }
+    .boq-line.total { font-weight: 700; font-size: 13.5px; color: #fff; border-top: 1px solid var(--panel-border); border-bottom: none; padding-top: 8px; margin-top: 4px; }
+
+    /* Bottom-left inspector & legend */
+    .bottom-left {
+      position: fixed; left: 12px; bottom: 12px; width: 330px;
+      display: flex; flex-direction: column; gap: 8px; z-index: 10;
+    }
+    .card-float {
+      background: var(--panel); border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px); border-radius: 10px; padding: 10px 12px;
+    }
+    .toggles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .toggle-pill {
+      display: flex; align-items: center; gap: 5px; font-size: 11px;
+      background: rgba(30,41,59,0.7); border: 1px solid var(--panel-border);
+      border-radius: 999px; padding: 3px 9px; cursor: pointer; user-select: none;
+    }
+    .toggle-pill input { accent-color: var(--accent); cursor: pointer; }
+    .legend-row { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #cbd5e1; margin-top: 4px; }
+    .swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+    /* 3D HTML Labels */
+    #labels-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+    .lbl-3d {
+      position: absolute; transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.88); color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.55); border-radius: 5px;
+      padding: 2px 6px; font-size: 10.5px; font-weight: 600; white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.45); z-index: 2;
+    }
+    .lbl-3d.plot { border-color: rgba(16, 185, 129, 0.4); color: #a7f3d0; font-size: 9px; opacity: 0.85; z-index: 1; }
+    .lbl-3d.pinch { border-color: rgba(239, 68, 68, 0.75); color: #fca5a5; z-index: 3; }
+    .note-box {
+      background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 7px; padding: 8px 10px; font-size: 11px; color: #fde68a; line-height: 1.45;
+    }
+
+    @media (max-width: 900px) {
+      .topbar { right: 12px; flex-direction: column; align-items: flex-start; }
+      .sidebar { width: 320px; top: 96px; }
+      .bottom-left { display: none; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="labels-layer"></div>
+
+  <div class="topbar">
+    <div>
+      <h1>Kinzudi 3D Plot, House &amp; Road Budget Planner</h1>
+      <div class="sub">Lat -6.714881, Lon 39.1761432 &bull; Dar es Salaam &bull; SRTM 30m Elevation + Measured Corridors</div>
+    </div>
+    <div class="cam-btns">
+      <button class="btn active" data-cam="iso">3D Iso</button>
+      <button class="btn" data-cam="top">Top Plan</button>
+      <button class="btn" data-cam="pinch">South Pinch</button>
+      <button class="btn" data-cam="swale">East Swale</button>
+    </div>
+  </div>
+
+  <div class="bottom-left">
+    <div class="card-float" id="inspector-box">
+      <div class="sec-title" style="margin-bottom:4px;">Selected Feature</div>
+      <div id="inspector-content" style="font-size:12px; color:#cbd5e1; line-height:1.45;">
+        Click any <b>plot</b>, <b>house</b>, or <b>road segment</b> in the 3D view to inspect its dimensions, elevation, and width. Drag to orbit, scroll to zoom.
+      </div>
+    </div>
+    <div class="card-float">
+      <div class="sec-title" style="margin-bottom:2px;">Layers &amp; Terrain Relief</div>
+      <div class="field" style="margin-bottom:4px;">
+        <label><span>Terrain Vertical Exaggeration</span><span id="exag-val">1.5×</span></label>
+        <input type="range" id="exag-slider" min="0" max="3.5" step="0.25" value="1.5" />
+      </div>
+      <div class="toggles">
+        <label class="toggle-pill"><input type="checkbox" id="tog-plots" checked /> Plots (18)</label>
+        <label class="toggle-pill"><input type="checkbox" id="tog-houses" checked /> Houses (99)</label>
+        <label class="toggle-pill"><input type="checkbox" id="tog-corridor" checked /> Corridor Widths</label>
+        <label class="toggle-pill"><input type="checkbox" id="tog-drain" checked /> Drain &amp; Flow</label>
+        <label class="toggle-pill"><input type="checkbox" id="tog-labels" checked /> Labels</label>
+      </div>
+      <div class="legend-row"><span class="swatch" style="background:#38bdf8;"></span> Proposed carriageway &nbsp; <span class="swatch" style="background:#2563eb;"></span> Concrete storm drain</div>
+      <div class="legend-row"><span class="swatch" style="background:rgba(16,185,129,0.55); border:1px solid #34d399;"></span> Fronting plots (<span id="leg-front-cnt">15</span>) &nbsp; <span class="swatch" style="background:#f59e0b;"></span> Drainage flow arrows</div>
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="tabs">
+      <div class="tab active" data-tab="budget">Budget &amp; Specs</div>
+      <div class="tab" data-tab="widths">Road Widths (6)</div>
+      <div class="tab" data-tab="drainage">Drainage &amp; Plots</div>
+    </div>
+
+    <div class="panel-body" id="tab-budget">
+      <div class="panel-section">
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="k-lbl">Total Road Length</div>
+            <div class="k-val" id="kpi-len">237.2 m</div>
+            <div class="k-sub">6 segments (0.24 km)</div>
+          </div>
+          <div class="kpi">
+            <div class="k-lbl">Paved Area</div>
+            <div class="k-val" id="kpi-area">— m²</div>
+            <div class="k-sub" id="kpi-avgw">Avg width — m</div>
+          </div>
+          <div class="kpi">
+            <div class="k-lbl">Estimated Budget</div>
+            <div class="k-val" id="kpi-tzs">— M TZS</div>
+            <div class="k-sub" id="kpi-usd">≈ $— USD</div>
+          </div>
+          <div class="kpi">
+            <div class="k-lbl">Cost / Fronting Plot</div>
+            <div class="k-val" id="kpi-plot">— M TZS</div>
+            <div class="k-sub" id="kpi-plot-sub">Split across 15 plots</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="sec-title">Construction Specification</div>
+        <div class="field">
+          <label><span>Road Surface Type</span></label>
+          <select id="surface-type">
+            <option value="murram">Compacted Murram / Gravel (150 mm)</option>
+            <option value="cabros" selected>Interlocking Concrete Pavers / Cabros (80 mm)</option>
+            <option value="concrete">Reinforced Concrete Slab (150 mm C25 + BRC)</option>
+            <option value="tarmac">Asphalt / DBST Tarmac (50 mm)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label><span>Carriageway Width Mode</span><span id="width-mode-lbl">Auto-fit</span></label>
+          <select id="width-mode">
+            <option value="auto" selected>Auto-fit each corridor (3.2–4.0 m)</option>
+            <option value="3.0">Uniform 3.0 m (fits tightest gate)</option>
+            <option value="3.5">Uniform 3.5 m (max at pinch gate)</option>
+            <option value="4.0">Uniform 4.0 m (exceeds pinch gate!)</option>
+          </select>
+        </div>
+        <div id="width-warning" class="note-box" style="display:none; margin-bottom:9px;"></div>
+        <div class="field">
+          <label><span>Stormwater Drainage</span></label>
+          <select id="drain-mode">
+            <option value="none">Earth side swales only (basic)</option>
+            <option value="single" selected>Single-side lined concrete U-drain (0.45 m)</option>
+            <option value="smart">Double-side where ≥4.8 m wide + single where tight</option>
+          </select>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label><span>Paving Rate (TZS/m²)</span></label>
+            <input type="number" id="rate-pave" value="125000" step="5000" min="10000" />
+          </div>
+          <div class="field">
+            <label><span>Drain Rate (TZS/m)</span></label>
+            <input type="number" id="rate-drain" value="120000" step="5000" min="0" />
+          </div>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label><span>Contingency (%)</span></label>
+            <input type="number" id="rate-cont" value="10" step="1" min="0" max="40" />
+          </div>
+          <div class="field">
+            <label><span>FX (TZS / 1 USD)</span></label>
+            <input type="number" id="rate-fx" value="2650" step="50" min="1000" />
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="sec-title">Bill of Quantities Summary</div>
+        <div id="boq-breakdown"></div>
+        <div style="margin-top:10px; display:flex; gap:8px;">
+          <button class="btn primary" id="btn-export-csv" style="flex:1;">Export BoQ (.csv)</button>
+          <button class="btn" id="btn-reset-rates">Reset Rates</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-body" id="tab-widths" style="display:none;">
+      <div class="sec-title">Measured Corridor Widths (Wall-to-Wall)</div>
+      <p style="font-size:11.5px; color:var(--muted); margin-bottom:10px; line-height:1.4;">
+        Measured from satellite imagery calibrated to the 20 m scale bar. Click a segment to fly the camera to it.
+      </p>
+      <div id="segment-list"></div>
+    </div>
+
+    <div class="panel-body" id="tab-drainage" style="display:none;">
+      <div class="sec-title">Elevation &amp; Stormwater Drainage Plan</div>
+      <div class="note-box" style="margin-bottom:10px;">
+        <b>SRTM 30m Macro Terrain Finding:</b> The South Entrance sits high (~106–107 m ASL). Ground slopes <b>North</b> along the N-S lane (~102.5 → 101 m) and <b>East</b> along both spurs into the tree-lined natural drainage swale (~95–96 m, flowing north to ~90 m).<br/><br/>
+        <b>Survey Note:</b> 30m satellite DEM has ±2–4 m vertical noise. Run an auto/dumpy level survey along the 237 m centerline before casting concrete drain inverts.
+      </div>
+      <div class="sec-title">Recommended Drainage Actions</div>
+      <ul style="padding-left:16px; font-size:11.5px; color:#cbd5e1; line-height:1.55; margin-bottom:12px;">
+        <li><b>No drainage south:</b> Slope drains away from the 3.5–4.0 m South Pinch Gate to avoid flooding the entrance.</li>
+        <li><b>Covered drain at Pinch Gate (R-1A):</b> Use heavy-duty precast slab cover over the drain so vehicles get full 3.2–3.5 m clearance.</li>
+        <li><b>Primary outfall (R-4B):</b> Direct North leg &amp; East branch runoff east into a stone-pitched outfall + silt catch-pit at the vegetated swale (~95.5 m).</li>
+        <li><b>NE Spur outfall (R-3):</b> Slope east toward the eastern boundary depression (~95 m).</li>
+      </ul>
+      <div class="sec-title">Mapped Plots &amp; Houses</div>
+      <div id="plots-summary" style="font-size:11.5px; color:#cbd5e1;"></div>
+    </div>
+  </aside>
+
+  <script>
+window.SITE_DATA = {
+  "meta": {
+    "centerLat": -6.714881,
+    "centerLon": 39.1761432,
+    "location": "Kinzudi, Dar es Salaam, Tanzania",
+    "elevationSource": "SRTM 30m DEM (macro slope reference)"
+  },
+  "elevation": {
+    "xs": [
+      -225.89,
+      -188.3,
+      -150.71,
+      -113.12,
+      -75.53,
+      -37.94,
+      -0.35,
+      37.24,
+      74.82,
+      112.41,
+      150.0,
+      187.59,
+      225.18
+    ],
+    "zs": [
+      -141.65,
+      -106.26,
+      -70.88,
+      -35.49,
+      -0.11,
+      35.27,
+      70.66,
+      106.04,
+      141.42
+    ],
+    "grid": [
+      [
+        88.0,
+        95.0,
+        97.0,
+        97.0,
+        95.0,
+        91.0,
+        90.0,
+        90.0,
+        92.0,
+        95.0,
+        95.0,
+        96.0,
+        98.0
+      ],
+      [
+        89.0,
+        94.0,
+        98.0,
+        100.0,
+        98.0,
+        94.0,
+        92.0,
+        92.0,
+        95.0,
+        98.0,
+        97.0,
+        96.0,
+        97.0
+      ],
+      [
+        89.0,
+        95.0,
+        102.0,
+        104.0,
+        101.0,
+        96.0,
+        94.0,
+        93.0,
+        97.0,
+        100.0,
+        101.0,
+        100.0,
+        98.0
+      ],
+      [
+        88.0,
+        95.0,
+        102.0,
+        103.0,
+        102.0,
+        100.0,
+        97.0,
+        95.0,
+        98.0,
+        101.0,
+        104.0,
+        102.0,
+        100.0
+      ],
+      [
+        87.0,
+        93.0,
+        99.0,
+        102.0,
+        103.0,
+        102.0,
+        98.0,
+        96.0,
+        98.0,
+        103.0,
+        105.0,
+        105.0,
+        104.0
+      ],
+      [
+        87.0,
+        93.0,
+        98.0,
+        101.0,
+        103.0,
+        103.0,
+        100.0,
+        96.0,
+        97.0,
+        102.0,
+        104.0,
+        109.0,
+        109.0
+      ],
+      [
+        87.0,
+        94.0,
+        99.0,
+        103.0,
+        106.0,
+        107.0,
+        102.0,
+        97.0,
+        97.0,
+        101.0,
+        106.0,
+        110.0,
+        112.0
+      ],
+      [
+        88.0,
+        94.0,
+        100.0,
+        104.0,
+        107.0,
+        107.0,
+        102.0,
+        97.0,
+        97.0,
+        100.0,
+        105.0,
+        111.0,
+        113.0
+      ],
+      [
+        89.0,
+        94.0,
+        100.0,
+        104.0,
+        107.0,
+        106.0,
+        100.0,
+        97.0,
+        97.0,
+        98.0,
+        105.0,
+        110.0,
+        111.0
+      ]
+    ]
+  },
+  "plots": [
+    {
+      "id": "P-W1",
+      "label": "Plot W1 (NW Compound)",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 636,
+      "pts": [
+        [
+          -96.89,
+          -48.44
+        ],
+        [
+          -71.56,
+          -49.56
+        ],
+        [
+          -71.11,
+          -24.44
+        ],
+        [
+          -97.56,
+          -24.44
+        ]
+      ]
+    },
+    {
+      "id": "P-W2",
+      "label": "Plot W2",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 425,
+      "pts": [
+        [
+          -98.67,
+          -23.56
+        ],
+        [
+          -71.33,
+          -23.56
+        ],
+        [
+          -70.89,
+          -8.0
+        ],
+        [
+          -98.22,
+          -8.0
+        ]
+      ]
+    },
+    {
+      "id": "P-W3",
+      "label": "Plot W3",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 295,
+      "pts": [
+        [
+          -90.22,
+          -7.33
+        ],
+        [
+          -70.67,
+          -7.33
+        ],
+        [
+          -69.78,
+          7.11
+        ],
+        [
+          -89.78,
+          8.0
+        ]
+      ]
+    },
+    {
+      "id": "P-W4",
+      "label": "Plot W4 (Double-Storey)",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 456,
+      "pts": [
+        [
+          -95.33,
+          8.44
+        ],
+        [
+          -69.33,
+          7.56
+        ],
+        [
+          -67.11,
+          24.44
+        ],
+        [
+          -93.78,
+          26.0
+        ]
+      ]
+    },
+    {
+      "id": "P-W5",
+      "label": "Plot W5 (Concrete Slab)",
+      "frontingTarget": true,
+      "type": "under_construction",
+      "areaSqm": 352,
+      "pts": [
+        [
+          -88.89,
+          26.22
+        ],
+        [
+          -66.67,
+          24.44
+        ],
+        [
+          -64.0,
+          39.56
+        ],
+        [
+          -86.22,
+          42.22
+        ]
+      ]
+    },
+    {
+      "id": "P-W6",
+      "label": "Plot W6 (SW Brown Roof)",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 423,
+      "pts": [
+        [
+          -109.78,
+          48.44
+        ],
+        [
+          -88.89,
+          46.67
+        ],
+        [
+          -86.22,
+          66.67
+        ],
+        [
+          -107.11,
+          68.44
+        ]
+      ]
+    },
+    {
+      "id": "P-C1",
+      "label": "Plot C1 (NW Corner Garden)",
+      "frontingTarget": true,
+      "type": "vacant_garden",
+      "areaSqm": 667,
+      "pts": [
+        [
+          -65.78,
+          -16.44
+        ],
+        [
+          -32.44,
+          -23.11
+        ],
+        [
+          -29.78,
+          -2.89
+        ],
+        [
+          -65.33,
+          1.56
+        ]
+      ]
+    },
+    {
+      "id": "P-C2",
+      "label": "Plot C2 (West Central Compound)",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 1287,
+      "pts": [
+        [
+          -65.33,
+          1.56
+        ],
+        [
+          -29.78,
+          -2.89
+        ],
+        [
+          -26.67,
+          32.89
+        ],
+        [
+          -61.78,
+          37.78
+        ]
+      ]
+    },
+    {
+      "id": "P-C3",
+      "label": "Plot C3 (NE Loop Compound)",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 672,
+      "pts": [
+        [
+          -32.44,
+          -23.11
+        ],
+        [
+          -23.56,
+          -28.89
+        ],
+        [
+          -8.89,
+          -30.67
+        ],
+        [
+          -2.22,
+          -2.22
+        ],
+        [
+          -29.78,
+          -2.89
+        ]
+      ]
+    },
+    {
+      "id": "P-C4",
+      "label": "Plot C4 (Central-East Compound)",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 958,
+      "pts": [
+        [
+          -29.78,
+          -2.89
+        ],
+        [
+          -2.22,
+          -2.22
+        ],
+        [
+          2.67,
+          28.89
+        ],
+        [
+          -26.67,
+          32.89
+        ]
+      ]
+    },
+    {
+      "id": "P-C5",
+      "label": "Plot C5 (Brown Roof East)",
+      "frontingTarget": false,
+      "type": "residential",
+      "areaSqm": 412,
+      "pts": [
+        [
+          -2.22,
+          -12.44
+        ],
+        [
+          18.67,
+          -15.56
+        ],
+        [
+          21.33,
+          4.0
+        ],
+        [
+          0.44,
+          6.67
+        ]
+      ]
+    },
+    {
+      "id": "P-N1",
+      "label": "Plot N1 (North Mid Compound)",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 863,
+      "pts": [
+        [
+          -68.0,
+          -48.44
+        ],
+        [
+          -37.56,
+          -50.67
+        ],
+        [
+          -33.78,
+          -25.33
+        ],
+        [
+          -66.22,
+          -19.56
+        ]
+      ]
+    },
+    {
+      "id": "P-N2",
+      "label": "Plot N2 (North-East Villa)",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 1247,
+      "pts": [
+        [
+          -35.33,
+          -57.33
+        ],
+        [
+          2.44,
+          -60.67
+        ],
+        [
+          6.89,
+          -28.44
+        ],
+        [
+          -32.89,
+          -25.78
+        ]
+      ]
+    },
+    {
+      "id": "P-S1",
+      "label": "Plot S1 (White-Walled Villa)",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 745,
+      "pts": [
+        [
+          -59.56,
+          40.89
+        ],
+        [
+          -26.22,
+          36.44
+        ],
+        [
+          -21.33,
+          57.78
+        ],
+        [
+          -55.11,
+          62.67
+        ]
+      ]
+    },
+    {
+      "id": "P-S2",
+      "label": "Plot S2 (Entrance East Plot)",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 471,
+      "pts": [
+        [
+          -79.11,
+          60.89
+        ],
+        [
+          -57.33,
+          57.78
+        ],
+        [
+          -53.33,
+          78.22
+        ],
+        [
+          -76.0,
+          81.78
+        ]
+      ]
+    },
+    {
+      "id": "P-S3",
+      "label": "Plot S3 (East Mid Plot)",
+      "frontingTarget": true,
+      "type": "residential",
+      "areaSqm": 569,
+      "pts": [
+        [
+          -25.33,
+          35.56
+        ],
+        [
+          -1.33,
+          32.0
+        ],
+        [
+          2.67,
+          55.11
+        ],
+        [
+          -21.33,
+          58.67
+        ]
+      ]
+    },
+    {
+      "id": "P-S4",
+      "label": "Plot S4 (South-East Large Villa)",
+      "frontingTarget": false,
+      "type": "residential",
+      "areaSqm": 945,
+      "pts": [
+        [
+          -13.78,
+          62.67
+        ],
+        [
+          19.56,
+          58.67
+        ],
+        [
+          24.0,
+          86.22
+        ],
+        [
+          -9.33,
+          90.67
+        ]
+      ]
+    },
+    {
+      "id": "P-S5",
+      "label": "Plot S5 (Macha' Place)",
+      "frontingTarget": false,
+      "type": "landmark",
+      "areaSqm": 502,
+      "pts": [
+        [
+          -107.56,
+          81.78
+        ],
+        [
+          -84.0,
+          79.11
+        ],
+        [
+          -80.44,
+          100.0
+        ],
+        [
+          -104.0,
+          102.67
+        ]
+      ]
+    }
+  ],
+  "coreHouses": [
+    {
+      "id": "H-W1",
+      "plotId": "P-W1",
+      "label": "House W1",
+      "roofColor": "#6d7882",
+      "height": 4.5,
+      "areaSqm": 203,
+      "pts": [
+        [
+          -92.89,
+          -44.0
+        ],
+        [
+          -77.78,
+          -44.89
+        ],
+        [
+          -76.89,
+          -28.89
+        ],
+        [
+          -84.89,
+          -28.44
+        ],
+        [
+          -85.33,
+          -33.78
+        ],
+        [
+          -92.0,
+          -33.33
+        ]
+      ]
+    },
+    {
+      "id": "H-W2a",
+      "plotId": "P-W2",
+      "label": "House W2a",
+      "roofColor": "#7b5b49",
+      "height": 3.6,
+      "areaSqm": 124,
+      "pts": [
+        [
+          -98.22,
+          -20.44
+        ],
+        [
+          -83.56,
+          -20.89
+        ],
+        [
+          -83.11,
+          -12.44
+        ],
+        [
+          -97.78,
+          -12.0
+        ]
+      ]
+    },
+    {
+      "id": "H-W2b",
+      "plotId": "P-W2",
+      "label": "House W2b",
+      "roofColor": "#7a8288",
+      "height": 3.8,
+      "areaSqm": 123,
+      "pts": [
+        [
+          -83.56,
+          -22.22
+        ],
+        [
+          -72.89,
+          -22.67
+        ],
+        [
+          -72.44,
+          -11.11
+        ],
+        [
+          -83.11,
+          -10.67
+        ]
+      ]
+    },
+    {
+      "id": "H-W3",
+      "plotId": "P-W3",
+      "label": "House W3",
+      "roofColor": "#363c42",
+      "height": 4.0,
+      "areaSqm": 127,
+      "pts": [
+        [
+          -86.22,
+          -4.44
+        ],
+        [
+          -73.33,
+          -5.33
+        ],
+        [
+          -72.44,
+          4.44
+        ],
+        [
+          -85.33,
+          5.33
+        ]
+      ]
+    },
+    {
+      "id": "H-W4",
+      "plotId": "P-W4",
+      "label": "House W4 (2-Storey)",
+      "roofColor": "#b9b1a5",
+      "height": 6.2,
+      "areaSqm": 272,
+      "pts": [
+        [
+          -93.33,
+          11.11
+        ],
+        [
+          -72.44,
+          9.33
+        ],
+        [
+          -71.11,
+          22.22
+        ],
+        [
+          -92.0,
+          24.0
+        ]
+      ]
+    },
+    {
+      "id": "H-W5",
+      "plotId": "P-W5",
+      "label": "Foundation Slab W5",
+      "roofColor": "#c8bfb2",
+      "height": 0.6,
+      "areaSqm": 247,
+      "pts": [
+        [
+          -87.56,
+          28.0
+        ],
+        [
+          -68.89,
+          25.78
+        ],
+        [
+          -66.22,
+          38.67
+        ],
+        [
+          -84.89,
+          40.89
+        ]
+      ]
+    },
+    {
+      "id": "H-W6",
+      "plotId": "P-W6",
+      "label": "House W6",
+      "roofColor": "#8c5243",
+      "height": 4.2,
+      "areaSqm": 225,
+      "pts": [
+        [
+          -107.11,
+          51.56
+        ],
+        [
+          -91.56,
+          49.78
+        ],
+        [
+          -89.33,
+          64.0
+        ],
+        [
+          -104.89,
+          65.78
+        ]
+      ]
+    },
+    {
+      "id": "H-C2a",
+      "plotId": "P-C2",
+      "label": "Outbuilding C2",
+      "roofColor": "#7c8389",
+      "height": 3.2,
+      "areaSqm": 40,
+      "pts": [
+        [
+          -61.33,
+          30.22
+        ],
+        [
+          -55.11,
+          29.33
+        ],
+        [
+          -54.22,
+          35.56
+        ],
+        [
+          -60.44,
+          36.44
+        ]
+      ]
+    },
+    {
+      "id": "H-C2b",
+      "plotId": "P-C2",
+      "label": "House C2-West",
+      "roofColor": "#8e887f",
+      "height": 4.0,
+      "areaSqm": 172,
+      "pts": [
+        [
+          -62.67,
+          12.89
+        ],
+        [
+          -50.67,
+          11.56
+        ],
+        [
+          -49.33,
+          25.78
+        ],
+        [
+          -61.33,
+          27.11
+        ]
+      ]
+    },
+    {
+      "id": "H-C2c",
+      "plotId": "P-C2",
+      "label": "House C2-Mid",
+      "roofColor": "#7f5b4a",
+      "height": 3.8,
+      "areaSqm": 95,
+      "pts": [
+        [
+          -39.56,
+          6.67
+        ],
+        [
+          -31.56,
+          5.33
+        ],
+        [
+          -29.78,
+          16.89
+        ],
+        [
+          -37.78,
+          18.22
+        ]
+      ]
+    },
+    {
+      "id": "H-C2d",
+      "plotId": "P-C2",
+      "label": "House C2-Blue",
+      "roofColor": "#3a4f5e",
+      "height": 4.4,
+      "areaSqm": 160,
+      "pts": [
+        [
+          -31.11,
+          10.22
+        ],
+        [
+          -17.33,
+          8.22
+        ],
+        [
+          -15.56,
+          19.56
+        ],
+        [
+          -29.33,
+          21.56
+        ]
+      ]
+    },
+    {
+      "id": "H-C3a",
+      "plotId": "P-C3",
+      "label": "House C3-North",
+      "roofColor": "#7b5344",
+      "height": 3.8,
+      "areaSqm": 114,
+      "pts": [
+        [
+          -23.56,
+          -28.89
+        ],
+        [
+          -10.67,
+          -31.56
+        ],
+        [
+          -8.89,
+          -23.11
+        ],
+        [
+          -21.78,
+          -20.44
+        ]
+      ]
+    },
+    {
+      "id": "H-C3b",
+      "plotId": "P-C3",
+      "label": "House C3-West",
+      "roofColor": "#8a8e91",
+      "height": 4.2,
+      "areaSqm": 157,
+      "pts": [
+        [
+          -34.67,
+          -16.0
+        ],
+        [
+          -24.89,
+          -17.78
+        ],
+        [
+          -22.22,
+          -2.22
+        ],
+        [
+          -32.0,
+          -0.44
+        ]
+      ]
+    },
+    {
+      "id": "H-C3c",
+      "plotId": "P-C3",
+      "label": "House C3-Blue",
+      "roofColor": "#6a798e",
+      "height": 4.5,
+      "areaSqm": 184,
+      "pts": [
+        [
+          -22.22,
+          -14.67
+        ],
+        [
+          -8.89,
+          -16.89
+        ],
+        [
+          -6.22,
+          -3.56
+        ],
+        [
+          -19.56,
+          -1.33
+        ]
+      ]
+    },
+    {
+      "id": "H-C4",
+      "plotId": "P-C4",
+      "label": "House C4-Grey",
+      "roofColor": "#9a9c96",
+      "height": 4.4,
+      "areaSqm": 295,
+      "pts": [
+        [
+          -15.33,
+          6.22
+        ],
+        [
+          6.67,
+          1.78
+        ],
+        [
+          9.33,
+          14.67
+        ],
+        [
+          -12.67,
+          19.11
+        ]
+      ]
+    },
+    {
+      "id": "H-C5",
+      "plotId": "P-C5",
+      "label": "House C5-Brown",
+      "roofColor": "#8a4b3c",
+      "height": 4.5,
+      "areaSqm": 204,
+      "pts": [
+        [
+          0.0,
+          -10.67
+        ],
+        [
+          15.56,
+          -13.33
+        ],
+        [
+          18.0,
+          -0.67
+        ],
+        [
+          2.44,
+          2.0
+        ]
+      ]
+    },
+    {
+      "id": "H-N1",
+      "plotId": "P-N1",
+      "label": "House N1-Shed",
+      "roofColor": "#8d9297",
+      "height": 3.4,
+      "areaSqm": 45,
+      "pts": [
+        [
+          -50.22,
+          -38.22
+        ],
+        [
+          -43.56,
+          -38.67
+        ],
+        [
+          -43.11,
+          -32.0
+        ],
+        [
+          -49.78,
+          -31.56
+        ]
+      ]
+    },
+    {
+      "id": "H-N2",
+      "plotId": "P-N2",
+      "label": "House N2-Large",
+      "roofColor": "#7c8ea4",
+      "height": 4.8,
+      "areaSqm": 317,
+      "pts": [
+        [
+          -25.78,
+          -54.22
+        ],
+        [
+          -9.33,
+          -58.22
+        ],
+        [
+          -4.89,
+          -40.0
+        ],
+        [
+          -21.33,
+          -36.0
+        ]
+      ]
+    },
+    {
+      "id": "H-S1",
+      "plotId": "P-S1",
+      "label": "White-Walled Villa S1",
+      "roofColor": "#2c3137",
+      "height": 5.0,
+      "areaSqm": 219,
+      "pts": [
+        [
+          -47.56,
+          44.44
+        ],
+        [
+          -31.56,
+          42.22
+        ],
+        [
+          -28.89,
+          55.56
+        ],
+        [
+          -44.89,
+          57.78
+        ]
+      ]
+    },
+    {
+      "id": "H-S2",
+      "plotId": "P-S2",
+      "label": "Entrance House S2",
+      "roofColor": "#7a8592",
+      "height": 4.2,
+      "areaSqm": 204,
+      "pts": [
+        [
+          -76.0,
+          62.67
+        ],
+        [
+          -61.33,
+          60.0
+        ],
+        [
+          -58.22,
+          73.33
+        ],
+        [
+          -72.89,
+          76.0
+        ]
+      ]
+    },
+    {
+      "id": "H-S3",
+      "plotId": "P-S3",
+      "label": "House S3-Shed",
+      "roofColor": "#8d8a82",
+      "height": 3.2,
+      "areaSqm": 48,
+      "pts": [
+        [
+          -18.67,
+          41.33
+        ],
+        [
+          -10.67,
+          40.0
+        ],
+        [
+          -9.33,
+          45.78
+        ],
+        [
+          -17.33,
+          47.11
+        ]
+      ]
+    },
+    {
+      "id": "H-S3b",
+      "plotId": "P-S3",
+      "label": "House S3-East",
+      "roofColor": "#886f62",
+      "height": 3.8,
+      "areaSqm": 110,
+      "pts": [
+        [
+          12.0,
+          44.0
+        ],
+        [
+          24.44,
+          41.33
+        ],
+        [
+          26.22,
+          49.78
+        ],
+        [
+          13.78,
+          52.44
+        ]
+      ]
+    },
+    {
+      "id": "H-S4",
+      "plotId": "P-S4",
+      "label": "Villa S4-Dark",
+      "roofColor": "#2b3036",
+      "height": 5.2,
+      "areaSqm": 407,
+      "pts": [
+        [
+          -8.89,
+          69.78
+        ],
+        [
+          15.11,
+          66.22
+        ],
+        [
+          18.67,
+          82.67
+        ],
+        [
+          -5.33,
+          86.22
+        ]
+      ]
+    },
+    {
+      "id": "H-S5",
+      "plotId": "P-S5",
+      "label": "Macha' Place",
+      "roofColor": "#6f7a85",
+      "height": 4.5,
+      "areaSqm": 217,
+      "pts": [
+        [
+          -102.22,
+          85.33
+        ],
+        [
+          -85.78,
+          83.11
+        ],
+        [
+          -83.56,
+          96.0
+        ],
+        [
+          -100.0,
+          98.22
+        ]
+      ]
+    }
+  ],
+  "outerHouses": [
+    {
+      "id": "OSM-509836977",
+      "pts": [
+        [
+          87.98,
+          65.6
+        ],
+        [
+          89.9,
+          73.55
+        ],
+        [
+          82.66,
+          75.29
+        ],
+        [
+          83.75,
+          78.85
+        ],
+        [
+          77.48,
+          80.74
+        ],
+        [
+          73.83,
+          68.77
+        ],
+        [
+          80.09,
+          66.89
+        ],
+        [
+          80.26,
+          67.45
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509836979",
+      "pts": [
+        [
+          -163.78,
+          61.68
+        ],
+        [
+          -158.89,
+          61.45
+        ],
+        [
+          -159.32,
+          52.52
+        ],
+        [
+          -164.21,
+          52.75
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509836980",
+      "pts": [
+        [
+          -93.71,
+          106.71
+        ],
+        [
+          -87.87,
+          105.02
+        ],
+        [
+          -85.65,
+          112.55
+        ],
+        [
+          -91.49,
+          114.26
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509836987",
+      "pts": [
+        [
+          -0.61,
+          -94.61
+        ],
+        [
+          1.44,
+          -91.1
+        ],
+        [
+          6.36,
+          -93.93
+        ],
+        [
+          4.31,
+          -97.44
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509836988",
+      "pts": [
+        [
+          -68.33,
+          -80.13
+        ],
+        [
+          -61.17,
+          -81.64
+        ],
+        [
+          -62.76,
+          -89.11
+        ],
+        [
+          -69.93,
+          -87.6
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509836989",
+      "pts": [
+        [
+          -74.04,
+          -106.1
+        ],
+        [
+          -71.47,
+          -101.19
+        ],
+        [
+          -64.03,
+          -105.05
+        ],
+        [
+          -66.6,
+          -109.94
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509836990",
+      "pts": [
+        [
+          -82.08,
+          -99.74
+        ],
+        [
+          -76.98,
+          -100.56
+        ],
+        [
+          -78.01,
+          -106.9
+        ],
+        [
+          -83.12,
+          -106.08
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509836991",
+      "pts": [
+        [
+          -99.51,
+          -89.44
+        ],
+        [
+          -97.99,
+          -78.08
+        ],
+        [
+          -84.97,
+          -79.8
+        ],
+        [
+          -86.5,
+          -91.17
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509836992",
+      "pts": [
+        [
+          -167.9,
+          -86.03
+        ],
+        [
+          -158.41,
+          -86.88
+        ],
+        [
+          -159.27,
+          -96.43
+        ],
+        [
+          -175.07,
+          -95.03
+        ],
+        [
+          -174.47,
+          -88.44
+        ],
+        [
+          -170.57,
+          -88.78
+        ],
+        [
+          -170.29,
+          -85.82
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509836994",
+      "pts": [
+        [
+          -132.23,
+          -42.74
+        ],
+        [
+          -121.84,
+          -42.7
+        ],
+        [
+          -121.81,
+          -52.93
+        ],
+        [
+          -132.18,
+          -52.98
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509836995",
+      "pts": [
+        [
+          -164.22,
+          9.79
+        ],
+        [
+          -155.62,
+          10.22
+        ],
+        [
+          -155.18,
+          0.51
+        ],
+        [
+          -160.37,
+          0.8
+        ],
+        [
+          -160.23,
+          2.86
+        ],
+        [
+          -164.38,
+          3.01
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509836999",
+      "pts": [
+        [
+          -122.68,
+          17.36
+        ],
+        [
+          -116.35,
+          16.48
+        ],
+        [
+          -115.2,
+          24.59
+        ],
+        [
+          -121.53,
+          25.48
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509871657",
+      "pts": [
+        [
+          169.14,
+          -44.85
+        ],
+        [
+          169.16,
+          -40.87
+        ],
+        [
+          180.47,
+          -40.96
+        ],
+        [
+          180.44,
+          -44.93
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509871660",
+      "pts": [
+        [
+          167.0,
+          -34.78
+        ],
+        [
+          167.09,
+          -30.99
+        ],
+        [
+          171.25,
+          -31.1
+        ],
+        [
+          171.22,
+          -32.59
+        ],
+        [
+          175.42,
+          -32.7
+        ],
+        [
+          175.29,
+          -37.69
+        ],
+        [
+          171.0,
+          -37.58
+        ],
+        [
+          171.04,
+          -35.9
+        ],
+        [
+          169.22,
+          -35.86
+        ],
+        [
+          169.24,
+          -34.83
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509871662",
+      "pts": [
+        [
+          112.75,
+          9.44
+        ],
+        [
+          120.97,
+          6.46
+        ],
+        [
+          116.89,
+          -4.62
+        ],
+        [
+          119.22,
+          -5.46
+        ],
+        [
+          117.39,
+          -10.44
+        ],
+        [
+          110.2,
+          -7.83
+        ],
+        [
+          111.05,
+          -5.52
+        ],
+        [
+          107.69,
+          -4.3
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509871665",
+      "pts": [
+        [
+          147.12,
+          -8.54
+        ],
+        [
+          149.76,
+          -1.99
+        ],
+        [
+          162.21,
+          -6.94
+        ],
+        [
+          159.57,
+          -13.5
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509871680",
+      "pts": [
+        [
+          136.33,
+          39.18
+        ],
+        [
+          136.3,
+          43.6
+        ],
+        [
+          142.31,
+          43.63
+        ],
+        [
+          142.34,
+          39.22
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-509871683",
+      "pts": [
+        [
+          159.6,
+          50.42
+        ],
+        [
+          160.31,
+          55.72
+        ],
+        [
+          163.36,
+          55.31
+        ],
+        [
+          162.65,
+          50.01
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-510156087",
+      "pts": [
+        [
+          -58.36,
+          -120.7
+        ],
+        [
+          -48.88,
+          -122.76
+        ],
+        [
+          -47.44,
+          -116.24
+        ],
+        [
+          -56.93,
+          -114.18
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-510156088",
+      "pts": [
+        [
+          53.13,
+          -113.04
+        ],
+        [
+          68.19,
+          -116.66
+        ],
+        [
+          72.34,
+          -99.57
+        ],
+        [
+          57.29,
+          -95.96
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-510156089",
+      "pts": [
+        [
+          -183.06,
+          30.4
+        ],
+        [
+          -181.58,
+          35.7
+        ],
+        [
+          -185.85,
+          36.88
+        ],
+        [
+          -187.33,
+          31.58
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-510976848",
+      "pts": [
+        [
+          -197.76,
+          -122.67
+        ],
+        [
+          -198.08,
+          -116.84
+        ],
+        [
+          -195.01,
+          -116.68
+        ],
+        [
+          -195.4,
+          -109.91
+        ],
+        [
+          -186.18,
+          -109.4
+        ],
+        [
+          -185.58,
+          -120.14
+        ],
+        [
+          -187.28,
+          -120.24
+        ],
+        [
+          -187.13,
+          -122.96
+        ],
+        [
+          -193.36,
+          -123.3
+        ],
+        [
+          -193.42,
+          -122.43
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-510976849",
+      "pts": [
+        [
+          -128.36,
+          -79.15
+        ],
+        [
+          -136.46,
+          -76.99
+        ],
+        [
+          -141.52,
+          -97.99
+        ],
+        [
+          -132.52,
+          -100.01
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-510976850",
+      "pts": [
+        [
+          -195.07,
+          28.38
+        ],
+        [
+          -194.2,
+          44.72
+        ],
+        [
+          -190.15,
+          44.51
+        ],
+        [
+          -191.01,
+          28.17
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-510976853",
+      "pts": [
+        [
+          -19.21,
+          106.25
+        ],
+        [
+          -33.01,
+          111.26
+        ],
+        [
+          -30.71,
+          119.35
+        ],
+        [
+          -16.55,
+          114.94
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511021292",
+      "pts": [
+        [
+          -84.73,
+          -68.87
+        ],
+        [
+          -96.78,
+          -66.21
+        ],
+        [
+          -93.11,
+          -49.76
+        ],
+        [
+          -81.47,
+          -52.31
+        ],
+        [
+          -82.87,
+          -58.6
+        ],
+        [
+          -87.37,
+          -57.62
+        ],
+        [
+          -88.17,
+          -61.18
+        ],
+        [
+          -83.26,
+          -62.26
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511021293",
+      "pts": [
+        [
+          -104.48,
+          -89.63
+        ],
+        [
+          -103.28,
+          -81.97
+        ],
+        [
+          -113.87,
+          -80.35
+        ],
+        [
+          -115.06,
+          -88.02
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511021294",
+      "pts": [
+        [
+          -179.23,
+          -61.84
+        ],
+        [
+          -176.82,
+          -61.89
+        ],
+        [
+          -176.76,
+          -57.64
+        ],
+        [
+          -177.84,
+          -57.62
+        ],
+        [
+          -177.82,
+          -56.57
+        ],
+        [
+          -179.16,
+          -56.56
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511021295",
+      "pts": [
+        [
+          -103.88,
+          46.12
+        ],
+        [
+          -101.35,
+          60.52
+        ],
+        [
+          -113.84,
+          62.68
+        ],
+        [
+          -114.37,
+          59.64
+        ],
+        [
+          -117.81,
+          60.24
+        ],
+        [
+          -119.81,
+          48.88
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511021309",
+      "pts": [
+        [
+          -170.23,
+          -63.39
+        ],
+        [
+          -174.47,
+          -63.57
+        ],
+        [
+          -174.89,
+          -53.48
+        ],
+        [
+          -170.65,
+          -53.32
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511021311",
+      "pts": [
+        [
+          -154.73,
+          104.75
+        ],
+        [
+          -144.59,
+          106.81
+        ],
+        [
+          -145.58,
+          111.65
+        ],
+        [
+          -155.73,
+          109.58
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511021347",
+      "pts": [
+        [
+          -88.47,
+          -106.81
+        ],
+        [
+          -94.21,
+          -106.32
+        ],
+        [
+          -93.52,
+          -98.48
+        ],
+        [
+          -90.44,
+          -98.74
+        ],
+        [
+          -90.07,
+          -94.58
+        ],
+        [
+          -87.42,
+          -94.82
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511021348",
+      "pts": [
+        [
+          119.88,
+          21.75
+        ],
+        [
+          124.78,
+          35.15
+        ],
+        [
+          105.66,
+          42.06
+        ],
+        [
+          100.75,
+          28.66
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511021349",
+      "pts": [
+        [
+          121.44,
+          51.3
+        ],
+        [
+          124.77,
+          60.78
+        ],
+        [
+          116.67,
+          63.6
+        ],
+        [
+          117.78,
+          66.75
+        ],
+        [
+          113.57,
+          68.21
+        ],
+        [
+          112.29,
+          64.58
+        ],
+        [
+          107.05,
+          66.4
+        ],
+        [
+          103.48,
+          56.28
+        ],
+        [
+          110.53,
+          53.83
+        ],
+        [
+          109.68,
+          51.42
+        ],
+        [
+          115.49,
+          49.4
+        ],
+        [
+          116.74,
+          52.93
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511021352",
+      "pts": [
+        [
+          -64.66,
+          106.54
+        ],
+        [
+          -69.85,
+          106.46
+        ],
+        [
+          -69.78,
+          101.89
+        ],
+        [
+          -64.59,
+          101.97
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511045654",
+      "pts": [
+        [
+          180.37,
+          -38.38
+        ],
+        [
+          191.47,
+          -38.58
+        ],
+        [
+          191.76,
+          -22.36
+        ],
+        [
+          178.52,
+          -22.13
+        ],
+        [
+          178.4,
+          -28.23
+        ],
+        [
+          180.55,
+          -28.26
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511045663",
+      "pts": [
+        [
+          131.04,
+          52.62
+        ],
+        [
+          132.84,
+          58.29
+        ],
+        [
+          138.85,
+          56.41
+        ],
+        [
+          137.03,
+          50.73
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511045664",
+      "pts": [
+        [
+          136.16,
+          63.79
+        ],
+        [
+          140.65,
+          62.29
+        ],
+        [
+          142.7,
+          68.29
+        ],
+        [
+          138.21,
+          69.79
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511045665",
+      "pts": [
+        [
+          179.1,
+          89.43
+        ],
+        [
+          193.87,
+          76.87
+        ],
+        [
+          204.68,
+          89.41
+        ],
+        [
+          189.91,
+          101.97
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511045682",
+      "pts": [
+        [
+          196.49,
+          -19.51
+        ],
+        [
+          197.67,
+          -11.43
+        ],
+        [
+          193.12,
+          -10.78
+        ],
+        [
+          191.93,
+          -18.84
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511704910",
+      "pts": [
+        [
+          145.81,
+          71.09
+        ],
+        [
+          155.76,
+          70.26
+        ],
+        [
+          154.52,
+          55.49
+        ],
+        [
+          167.65,
+          54.39
+        ],
+        [
+          166.6,
+          41.81
+        ],
+        [
+          143.51,
+          43.73
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511704912",
+      "pts": [
+        [
+          -63.55,
+          -68.08
+        ],
+        [
+          -56.87,
+          -69.44
+        ],
+        [
+          -54.85,
+          -59.63
+        ],
+        [
+          -56.99,
+          -59.2
+        ],
+        [
+          -56.02,
+          -54.49
+        ],
+        [
+          -60.56,
+          -53.57
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511704913",
+      "pts": [
+        [
+          -52.07,
+          -97.13
+        ],
+        [
+          -42.9,
+          -98.71
+        ],
+        [
+          -40.86,
+          -87.13
+        ],
+        [
+          -50.04,
+          -85.55
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511951414",
+      "pts": [
+        [
+          90.62,
+          83.85
+        ],
+        [
+          94.71,
+          82.71
+        ],
+        [
+          96.83,
+          90.13
+        ],
+        [
+          92.73,
+          91.28
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511951416",
+      "pts": [
+        [
+          97.08,
+          81.33
+        ],
+        [
+          101.04,
+          80.82
+        ],
+        [
+          102.08,
+          88.75
+        ],
+        [
+          98.13,
+          89.27
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511951419",
+      "pts": [
+        [
+          -116.77,
+          73.38
+        ],
+        [
+          -109.69,
+          74.43
+        ],
+        [
+          -111.3,
+          85.06
+        ],
+        [
+          -118.38,
+          84.01
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511951421",
+      "pts": [
+        [
+          -152.58,
+          89.8
+        ],
+        [
+          -140.45,
+          92.76
+        ],
+        [
+          -141.92,
+          98.69
+        ],
+        [
+          -154.04,
+          95.72
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511951425",
+      "pts": [
+        [
+          -130.32,
+          111.98
+        ],
+        [
+          -124.95,
+          112.71
+        ],
+        [
+          -125.69,
+          118.12
+        ],
+        [
+          -131.08,
+          117.39
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-511951426",
+      "pts": [
+        [
+          -14.36,
+          100.07
+        ],
+        [
+          -4.61,
+          98.67
+        ],
+        [
+          -4.21,
+          101.36
+        ],
+        [
+          -0.65,
+          100.85
+        ],
+        [
+          -0.09,
+          104.69
+        ],
+        [
+          2.35,
+          104.34
+        ],
+        [
+          3.39,
+          111.39
+        ],
+        [
+          -6.11,
+          112.76
+        ],
+        [
+          -6.3,
+          111.44
+        ],
+        [
+          -12.56,
+          112.33
+        ],
+        [
+          -13.11,
+          108.62
+        ],
+        [
+          -13.34,
+          106.97
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-519911394",
+      "pts": [
+        [
+          89.9,
+          -120.56
+        ],
+        [
+          98.36,
+          -124.68
+        ],
+        [
+          102.51,
+          -114.37
+        ],
+        [
+          93.76,
+          -111.43
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-519911395",
+      "pts": [
+        [
+          79.36,
+          -62.13
+        ],
+        [
+          93.86,
+          -64.86
+        ],
+        [
+          96.45,
+          -51.3
+        ],
+        [
+          81.94,
+          -48.56
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-520286248",
+      "pts": [
+        [
+          197.17,
+          -38.62
+        ],
+        [
+          195.78,
+          -33.81
+        ],
+        [
+          196.66,
+          -33.57
+        ],
+        [
+          195.3,
+          -28.83
+        ],
+        [
+          206.02,
+          -25.8
+        ],
+        [
+          206.74,
+          -28.31
+        ],
+        [
+          208.63,
+          -27.78
+        ],
+        [
+          209.48,
+          -30.74
+        ],
+        [
+          211.81,
+          -30.08
+        ],
+        [
+          212.82,
+          -33.58
+        ],
+        [
+          207.24,
+          -35.15
+        ],
+        [
+          207.95,
+          -37.62
+        ],
+        [
+          203.55,
+          -38.86
+        ],
+        [
+          203.0,
+          -36.98
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861057293",
+      "pts": [
+        [
+          189.84,
+          -45.15
+        ],
+        [
+          189.84,
+          -58.85
+        ],
+        [
+          198.0,
+          -58.85
+        ],
+        [
+          198.0,
+          -45.15
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861057294",
+      "pts": [
+        [
+          193.1,
+          -66.36
+        ],
+        [
+          194.41,
+          -74.5
+        ],
+        [
+          206.43,
+          -72.59
+        ],
+        [
+          205.12,
+          -64.44
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147418",
+      "pts": [
+        [
+          -199.07,
+          106.69
+        ],
+        [
+          -200.37,
+          100.32
+        ],
+        [
+          -190.88,
+          98.41
+        ],
+        [
+          -189.58,
+          104.78
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147419",
+      "pts": [
+        [
+          -194.91,
+          79.45
+        ],
+        [
+          -183.65,
+          79.73
+        ],
+        [
+          -184.16,
+          99.16
+        ],
+        [
+          -195.43,
+          98.86
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147420",
+      "pts": [
+        [
+          -135.91,
+          88.43
+        ],
+        [
+          -131.61,
+          89.61
+        ],
+        [
+          -133.52,
+          96.49
+        ],
+        [
+          -137.82,
+          95.3
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147421",
+      "pts": [
+        [
+          -143.03,
+          78.71
+        ],
+        [
+          -142.95,
+          74.0
+        ],
+        [
+          -133.91,
+          74.14
+        ],
+        [
+          -133.98,
+          78.85
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147422",
+      "pts": [
+        [
+          -101.21,
+          107.28
+        ],
+        [
+          -101.62,
+          101.83
+        ],
+        [
+          -94.13,
+          101.26
+        ],
+        [
+          -93.71,
+          106.71
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147423",
+      "pts": [
+        [
+          -117.08,
+          95.49
+        ],
+        [
+          -107.88,
+          94.91
+        ],
+        [
+          -107.56,
+          99.9
+        ],
+        [
+          -116.75,
+          100.49
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147424",
+      "pts": [
+        [
+          -113.36,
+          106.39
+        ],
+        [
+          -113.64,
+          102.87
+        ],
+        [
+          -105.94,
+          102.28
+        ],
+        [
+          -105.66,
+          105.81
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147426",
+      "pts": [
+        [
+          42.61,
+          44.68
+        ],
+        [
+          52.09,
+          40.27
+        ],
+        [
+          54.53,
+          45.42
+        ],
+        [
+          45.04,
+          49.85
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147427",
+      "pts": [
+        [
+          61.14,
+          5.22
+        ],
+        [
+          81.16,
+          -3.91
+        ],
+        [
+          88.14,
+          11.18
+        ],
+        [
+          82.35,
+          13.81
+        ],
+        [
+          84.35,
+          18.12
+        ],
+        [
+          78.97,
+          20.58
+        ],
+        [
+          75.38,
+          12.82
+        ],
+        [
+          66.52,
+          16.86
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147428",
+      "pts": [
+        [
+          75.97,
+          -33.37
+        ],
+        [
+          100.14,
+          -40.88
+        ],
+        [
+          105.0,
+          -25.45
+        ],
+        [
+          91.97,
+          -21.41
+        ],
+        [
+          88.37,
+          -32.85
+        ],
+        [
+          82.05,
+          -30.89
+        ],
+        [
+          86.97,
+          -15.26
+        ],
+        [
+          106.31,
+          -21.26
+        ],
+        [
+          108.44,
+          -14.5
+        ],
+        [
+          84.28,
+          -6.98
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147429",
+      "pts": [
+        [
+          103.4,
+          -43.68
+        ],
+        [
+          110.34,
+          -45.38
+        ],
+        [
+          115.97,
+          -22.7
+        ],
+        [
+          109.03,
+          -21.0
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147430",
+      "pts": [
+        [
+          -28.41,
+          -62.97
+        ],
+        [
+          -34.78,
+          -74.14
+        ],
+        [
+          -24.85,
+          -79.73
+        ],
+        [
+          -18.47,
+          -68.57
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147431",
+      "pts": [
+        [
+          -3.06,
+          -72.99
+        ],
+        [
+          -5.01,
+          -77.5
+        ],
+        [
+          5.37,
+          -81.91
+        ],
+        [
+          7.32,
+          -77.4
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147432",
+      "pts": [
+        [
+          -12.55,
+          -71.07
+        ],
+        [
+          -13.66,
+          -79.48
+        ],
+        [
+          -8.03,
+          -80.22
+        ],
+        [
+          -6.91,
+          -71.81
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147434",
+      "pts": [
+        [
+          -23.37,
+          -109.07
+        ],
+        [
+          -10.62,
+          -115.25
+        ],
+        [
+          -4.48,
+          -102.77
+        ],
+        [
+          -17.24,
+          -96.59
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147435",
+      "pts": [
+        [
+          -143.77,
+          -72.39
+        ],
+        [
+          -128.2,
+          -71.36
+        ],
+        [
+          -129.17,
+          -56.8
+        ],
+        [
+          -144.74,
+          -57.83
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-861147436",
+      "pts": [
+        [
+          -151.17,
+          -7.3
+        ],
+        [
+          -133.53,
+          -7.74
+        ],
+        [
+          -133.24,
+          3.74
+        ],
+        [
+          -150.89,
+          4.18
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-914225601",
+      "pts": [
+        [
+          69.89,
+          -84.71
+        ],
+        [
+          73.35,
+          -77.35
+        ],
+        [
+          79.28,
+          -79.8
+        ],
+        [
+          75.08,
+          -89.86
+        ],
+        [
+          73.85,
+          -87.9
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-1316908530",
+      "pts": [
+        [
+          152.62,
+          19.36
+        ],
+        [
+          147.33,
+          4.96
+        ],
+        [
+          161.11,
+          -0.03
+        ],
+        [
+          166.41,
+          14.35
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-1316908531",
+      "pts": [
+        [
+          177.09,
+          77.82
+        ],
+        [
+          170.04,
+          65.13
+        ],
+        [
+          181.6,
+          58.79
+        ],
+        [
+          188.65,
+          71.49
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    },
+    {
+      "id": "OSM-1316908993",
+      "pts": [
+        [
+          198.56,
+          0.66
+        ],
+        [
+          193.08,
+          2.75
+        ],
+        [
+          193.48,
+          3.79
+        ],
+        [
+          190.23,
+          5.03
+        ],
+        [
+          193.03,
+          12.26
+        ],
+        [
+          201.75,
+          8.93
+        ]
+      ],
+      "height": 4.2,
+      "roofColor": "#7a7d82"
+    }
+  ],
+  "targetRoads": [
+    {
+      "id": "R-1A",
+      "name": "South Entrance Pinch Gate",
+      "length": 18.6,
+      "corridorWidthMin": 3.5,
+      "corridorWidthAvg": 3.7,
+      "corridorWidthMax": 4.0,
+      "recommendedCarriageway": 3.2,
+      "recommendedDrain": 0.4,
+      "slopeNote": "S -> N downhill (~107m to ~105m)",
+      "pts": [
+        [
+          -80.89,
+          81.56
+        ],
+        [
+          -82.22,
+          72.0
+        ],
+        [
+          -83.11,
+          63.11
+        ]
+      ]
+    },
+    {
+      "id": "R-1B",
+      "name": "SW Curve & Junction Throat",
+      "length": 33.7,
+      "corridorWidthMin": 5.2,
+      "corridorWidthAvg": 6.8,
+      "corridorWidthMax": 8.5,
+      "recommendedCarriageway": 4.0,
+      "recommendedDrain": 0.6,
+      "slopeNote": "SW -> NE downhill (~105m to ~102.5m)",
+      "pts": [
+        [
+          -83.11,
+          63.11
+        ],
+        [
+          -74.22,
+          56.89
+        ],
+        [
+          -65.78,
+          51.56
+        ],
+        [
+          -62.67,
+          46.0
+        ],
+        [
+          -62.22,
+          39.56
+        ]
+      ]
+    },
+    {
+      "id": "R-2",
+      "name": "North Leg",
+      "length": 57.3,
+      "corridorWidthMin": 4.4,
+      "corridorWidthAvg": 4.6,
+      "corridorWidthMax": 5.2,
+      "recommendedCarriageway": 3.5,
+      "recommendedDrain": 0.5,
+      "slopeNote": "S -> N mild fall (~102.5m to ~101m)",
+      "pts": [
+        [
+          -62.22,
+          39.56
+        ],
+        [
+          -64.22,
+          26.0
+        ],
+        [
+          -66.67,
+          12.67
+        ],
+        [
+          -68.44,
+          -0.67
+        ],
+        [
+          -68.44,
+          -12.44
+        ],
+        [
+          -66.67,
+          -16.89
+        ]
+      ]
+    },
+    {
+      "id": "R-3",
+      "name": "Northeast Spur",
+      "length": 44.4,
+      "corridorWidthMin": 4.4,
+      "corridorWidthAvg": 4.7,
+      "corridorWidthMax": 5.1,
+      "recommendedCarriageway": 3.5,
+      "recommendedDrain": 0.5,
+      "slopeNote": "W -> E downhill (~101m to ~95m)",
+      "pts": [
+        [
+          -66.67,
+          -16.89
+        ],
+        [
+          -62.0,
+          -19.56
+        ],
+        [
+          -48.67,
+          -22.67
+        ],
+        [
+          -35.33,
+          -26.22
+        ],
+        [
+          -24.22,
+          -29.33
+        ]
+      ]
+    },
+    {
+      "id": "R-4A",
+      "name": "East Branch (Walled Section)",
+      "length": 49.0,
+      "corridorWidthMin": 4.8,
+      "corridorWidthAvg": 5.1,
+      "corridorWidthMax": 5.6,
+      "recommendedCarriageway": 3.8,
+      "recommendedDrain": 0.6,
+      "slopeNote": "W -> E steady fall (~102.5m to ~98m)",
+      "pts": [
+        [
+          -62.22,
+          39.56
+        ],
+        [
+          -52.44,
+          38.22
+        ],
+        [
+          -39.78,
+          35.56
+        ],
+        [
+          -25.78,
+          34.22
+        ],
+        [
+          -13.78,
+          32.44
+        ]
+      ]
+    },
+    {
+      "id": "R-4B",
+      "name": "East Branch (Swale & Trees Outfall)",
+      "length": 34.2,
+      "corridorWidthMin": 3.5,
+      "corridorWidthAvg": 4.1,
+      "corridorWidthMax": 4.6,
+      "recommendedCarriageway": 3.5,
+      "recommendedDrain": 0.6,
+      "slopeNote": "W -> E into natural swale (~98m to ~95.5m)",
+      "pts": [
+        [
+          -13.78,
+          32.44
+        ],
+        [
+          -2.67,
+          29.78
+        ],
+        [
+          8.44,
+          28.44
+        ],
+        [
+          20.0,
+          28.44
+        ]
+      ]
+    }
+  ],
+  "surroundingRoads": [
+    {
+      "id": "OSM-R-314032899",
+      "type": "unclassified",
+      "pts": [
+        [
+          -227.47,
+          -348.71
+        ],
+        [
+          -223.9,
+          -336.02
+        ],
+        [
+          -223.01,
+          -325.49
+        ],
+        [
+          -224.95,
+          -314.35
+        ],
+        [
+          -229.32,
+          -289.18
+        ],
+        [
+          -230.03,
+          -285.28
+        ],
+        [
+          -232.06,
+          -274.3
+        ],
+        [
+          -231.1,
+          -266.21
+        ],
+        [
+          -226.43,
+          -256.05
+        ],
+        [
+          -221.53,
+          -246.47
+        ],
+        [
+          -219.34,
+          -243.72
+        ],
+        [
+          -216.35,
+          -240.73
+        ],
+        [
+          -194.7,
+          -224.97
+        ],
+        [
+          -169.42,
+          -207.51
+        ],
+        [
+          -140.94,
+          -190.7
+        ],
+        [
+          -130.94,
+          -185.5
+        ],
+        [
+          -126.91,
+          -182.56
+        ],
+        [
+          -125.08,
+          -180.76
+        ],
+        [
+          -123.51,
+          -177.66
+        ],
+        [
+          -122.3,
+          -173.11
+        ],
+        [
+          -122.34,
+          -164.21
+        ],
+        [
+          -121.89,
+          -136.97
+        ],
+        [
+          -122.34,
+          -114.37
+        ],
+        [
+          -120.42,
+          -96.48
+        ],
+        [
+          -115.49,
+          -75.63
+        ],
+        [
+          -109.44,
+          -54.5
+        ],
+        [
+          -106.7,
+          -18.49
+        ],
+        [
+          -105.06,
+          -3.33
+        ],
+        [
+          -93.35,
+          41.3
+        ],
+        [
+          -88.77,
+          50.59
+        ],
+        [
+          -85.91,
+          67.7
+        ],
+        [
+          -80.89,
+          97.85
+        ],
+        [
+          -75.82,
+          123.91
+        ],
+        [
+          -71.41,
+          141.45
+        ],
+        [
+          -70.31,
+          145.04
+        ],
+        [
+          -68.5,
+          151.0
+        ],
+        [
+          -53.48,
+          193.87
+        ],
+        [
+          -42.35,
+          208.09
+        ],
+        [
+          -28.31,
+          225.98
+        ],
+        [
+          -17.15,
+          237.1
+        ],
+        [
+          8.94,
+          263.02
+        ],
+        [
+          19.41,
+          277.16
+        ],
+        [
+          25.34,
+          284.13
+        ],
+        [
+          44.99,
+          307.27
+        ],
+        [
+          68.64,
+          350.29
+        ],
+        [
+          73.88,
+          358.89
+        ],
+        [
+          92.27,
+          363.47
+        ],
+        [
+          107.47,
+          365.3
+        ],
+        [
+          143.9,
+          362.34
+        ],
+        [
+          174.15,
+          361.4
+        ],
+        [
+          219.75,
+          367.46
+        ],
+        [
+          239.61,
+          371.93
+        ],
+        [
+          254.19,
+          378.45
+        ],
+        [
+          264.1,
+          380.89
+        ],
+        [
+          271.27,
+          382.72
+        ],
+        [
+          293.98,
+          380.73
+        ],
+        [
+          322.59,
+          374.57
+        ],
+        [
+          353.39,
+          362.23
+        ],
+        [
+          371.73,
+          353.15
+        ],
+        [
+          388.62,
+          344.44
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-314032900",
+      "type": "unclassified",
+      "pts": [
+        [
+          446.55,
+          365.44
+        ],
+        [
+          388.62,
+          344.44
+        ],
+        [
+          363.16,
+          326.79
+        ],
+        [
+          351.56,
+          313.12
+        ],
+        [
+          345.34,
+          298.84
+        ],
+        [
+          340.06,
+          288.23
+        ],
+        [
+          325.48,
+          264.65
+        ],
+        [
+          321.45,
+          259.59
+        ],
+        [
+          307.84,
+          237.99
+        ],
+        [
+          299.22,
+          222.05
+        ],
+        [
+          286.95,
+          200.49
+        ],
+        [
+          278.41,
+          182.04
+        ],
+        [
+          264.87,
+          158.32
+        ],
+        [
+          254.57,
+          147.79
+        ],
+        [
+          227.79,
+          117.66
+        ],
+        [
+          213.1,
+          79.59
+        ],
+        [
+          196.33,
+          71.23
+        ],
+        [
+          189.76,
+          60.23
+        ],
+        [
+          186.6,
+          53.45
+        ],
+        [
+          180.58,
+          40.57
+        ],
+        [
+          178.79,
+          32.39
+        ],
+        [
+          176.5,
+          27.04
+        ],
+        [
+          174.79,
+          25.1
+        ],
+        [
+          171.53,
+          24.51
+        ],
+        [
+          151.94,
+          29.85
+        ],
+        [
+          147.81,
+          30.98
+        ],
+        [
+          136.92,
+          36.9
+        ],
+        [
+          94.95,
+          50.8
+        ],
+        [
+          88.57,
+          54.26
+        ],
+        [
+          81.6,
+          61.62
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-491471928",
+      "type": "path",
+      "pts": [
+        [
+          145.8,
+          138.73
+        ],
+        [
+          146.47,
+          160.96
+        ],
+        [
+          147.14,
+          172.37
+        ],
+        [
+          145.44,
+          182.98
+        ],
+        [
+          143.8,
+          188.57
+        ],
+        [
+          140.32,
+          192.7
+        ],
+        [
+          134.09,
+          199.1
+        ],
+        [
+          131.94,
+          203.3
+        ],
+        [
+          130.9,
+          209.92
+        ],
+        [
+          130.76,
+          217.88
+        ],
+        [
+          136.16,
+          248.74
+        ],
+        [
+          138.86,
+          258.81
+        ],
+        [
+          140.62,
+          271.41
+        ],
+        [
+          144.7,
+          291.88
+        ],
+        [
+          153.14,
+          313.83
+        ],
+        [
+          168.74,
+          349.12
+        ],
+        [
+          174.15,
+          361.4
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-510443983",
+      "type": "unclassified",
+      "pts": [
+        [
+          -239.7,
+          94.91
+        ],
+        [
+          -219.38,
+          104.99
+        ],
+        [
+          -206.87,
+          106.73
+        ],
+        [
+          -181.12,
+          110.22
+        ],
+        [
+          -161.56,
+          112.87
+        ],
+        [
+          -153.63,
+          115.46
+        ],
+        [
+          -133.53,
+          122.01
+        ],
+        [
+          -114.26,
+          124.22
+        ],
+        [
+          -90.24,
+          124.51
+        ],
+        [
+          -75.82,
+          123.91
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-510443986",
+      "type": "path",
+      "pts": [
+        [
+          -240.88,
+          -28.79
+        ],
+        [
+          -231.54,
+          -24.53
+        ],
+        [
+          -219.9,
+          -20.27
+        ],
+        [
+          -205.0,
+          -16.87
+        ],
+        [
+          -171.79,
+          -14.22
+        ],
+        [
+          -153.85,
+          -16.58
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-510696844",
+      "type": "path",
+      "pts": [
+        [
+          -70.31,
+          145.04
+        ],
+        [
+          -86.46,
+          151.24
+        ],
+        [
+          -91.79,
+          153.01
+        ],
+        [
+          -97.36,
+          153.74
+        ],
+        [
+          -102.02,
+          153.74
+        ],
+        [
+          -105.22,
+          155.51
+        ],
+        [
+          -106.7,
+          158.23
+        ],
+        [
+          -108.1,
+          162.73
+        ],
+        [
+          -112.92,
+          167.0
+        ],
+        [
+          -119.45,
+          171.41
+        ],
+        [
+          -125.16,
+          173.7
+        ],
+        [
+          -131.23,
+          173.92
+        ],
+        [
+          -141.39,
+          175.03
+        ],
+        [
+          -149.17,
+          174.65
+        ],
+        [
+          -152.51,
+          174.65
+        ],
+        [
+          -157.33,
+          176.72
+        ],
+        [
+          -160.27,
+          178.04
+        ],
+        [
+          -165.4,
+          180.34
+        ],
+        [
+          -173.34,
+          183.34
+        ],
+        [
+          -186.54,
+          185.55
+        ],
+        [
+          -195.43,
+          187.54
+        ],
+        [
+          -198.69,
+          188.27
+        ],
+        [
+          -215.53,
+          191.15
+        ],
+        [
+          -228.5,
+          193.44
+        ],
+        [
+          -231.9,
+          192.4
+        ],
+        [
+          -234.2,
+          189.24
+        ],
+        [
+          -236.06,
+          186.51
+        ],
+        [
+          -237.32,
+          182.24
+        ],
+        [
+          -238.65,
+          172.08
+        ],
+        [
+          -235.62,
+          161.84
+        ],
+        [
+          -234.94,
+          153.37
+        ],
+        [
+          -233.68,
+          148.89
+        ],
+        [
+          -230.5,
+          145.13
+        ],
+        [
+          -225.09,
+          140.93
+        ],
+        [
+          -222.57,
+          137.54
+        ],
+        [
+          -220.27,
+          130.48
+        ],
+        [
+          -217.01,
+          117.81
+        ],
+        [
+          -213.67,
+          112.51
+        ],
+        [
+          -206.87,
+          106.73
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-519910411",
+      "type": "path",
+      "pts": [
+        [
+          -68.5,
+          151.0
+        ],
+        [
+          -48.72,
+          145.87
+        ],
+        [
+          -36.56,
+          143.8
+        ],
+        [
+          -14.03,
+          147.48
+        ],
+        [
+          5.4,
+          151.17
+        ],
+        [
+          11.37,
+          151.09
+        ],
+        [
+          16.44,
+          151.02
+        ],
+        [
+          38.68,
+          150.8
+        ],
+        [
+          53.29,
+          151.69
+        ],
+        [
+          56.62,
+          151.75
+        ],
+        [
+          59.81,
+          152.71
+        ],
+        [
+          61.51,
+          154.33
+        ],
+        [
+          61.88,
+          156.76
+        ],
+        [
+          61.96,
+          163.54
+        ],
+        [
+          63.22,
+          167.36
+        ],
+        [
+          64.7,
+          169.94
+        ],
+        [
+          66.7,
+          171.19
+        ],
+        [
+          72.64,
+          171.41
+        ],
+        [
+          74.71,
+          171.19
+        ],
+        [
+          77.9,
+          172.01
+        ],
+        [
+          82.64,
+          173.99
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-519910870",
+      "type": "path",
+      "pts": [
+        [
+          -106.7,
+          -18.49
+        ],
+        [
+          -129.75,
+          -15.25
+        ],
+        [
+          -141.39,
+          -13.63
+        ],
+        [
+          -148.59,
+          -14.01
+        ],
+        [
+          -153.85,
+          -16.58
+        ],
+        [
+          -157.6,
+          -22.69
+        ],
+        [
+          -161.24,
+          -30.09
+        ],
+        [
+          -163.34,
+          -34.92
+        ],
+        [
+          -176.46,
+          -52.15
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-520304341",
+      "type": "residential",
+      "pts": [
+        [
+          328.61,
+          -295.66
+        ],
+        [
+          323.8,
+          -285.21
+        ],
+        [
+          320.98,
+          -269.24
+        ],
+        [
+          313.71,
+          -243.68
+        ],
+        [
+          312.08,
+          -224.9
+        ],
+        [
+          301.49,
+          -195.66
+        ],
+        [
+          291.92,
+          -195.3
+        ],
+        [
+          284.51,
+          -193.53
+        ],
+        [
+          278.5,
+          -194.33
+        ],
+        [
+          248.41,
+          -206.71
+        ],
+        [
+          246.1,
+          -206.56
+        ],
+        [
+          240.99,
+          -203.32
+        ],
+        [
+          228.0,
+          -185.54
+        ],
+        [
+          222.46,
+          -177.33
+        ],
+        [
+          217.94,
+          -173.14
+        ],
+        [
+          214.3,
+          -171.69
+        ],
+        [
+          206.22,
+          -168.49
+        ],
+        [
+          200.36,
+          -167.69
+        ],
+        [
+          183.17,
+          -166.06
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-521242814",
+      "type": "path",
+      "pts": [
+        [
+          -26.33,
+          -53.54
+        ],
+        [
+          -29.67,
+          -50.0
+        ],
+        [
+          -30.34,
+          -40.36
+        ],
+        [
+          -32.19,
+          -31.23
+        ],
+        [
+          -35.39,
+          -24.9
+        ],
+        [
+          -41.68,
+          -21.08
+        ],
+        [
+          -54.28,
+          -18.79
+        ],
+        [
+          -62.87,
+          -17.3
+        ],
+        [
+          -67.41,
+          -15.77
+        ],
+        [
+          -70.97,
+          -12.97
+        ],
+        [
+          -72.37,
+          -7.38
+        ],
+        [
+          -66.96,
+          23.63
+        ],
+        [
+          -67.63,
+          32.1
+        ],
+        [
+          -71.33,
+          38.72
+        ],
+        [
+          -76.23,
+          42.05
+        ],
+        [
+          -88.77,
+          50.59
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-521242815",
+      "type": "path",
+      "pts": [
+        [
+          -76.23,
+          42.05
+        ],
+        [
+          -65.96,
+          40.64
+        ],
+        [
+          -54.61,
+          39.8
+        ],
+        [
+          -47.51,
+          39.13
+        ],
+        [
+          -39.83,
+          36.92
+        ],
+        [
+          -26.63,
+          34.23
+        ],
+        [
+          1.24,
+          29.67
+        ],
+        [
+          13.26,
+          30.11
+        ],
+        [
+          18.58,
+          31.14
+        ],
+        [
+          26.3,
+          35.12
+        ],
+        [
+          35.34,
+          40.86
+        ],
+        [
+          39.65,
+          40.71
+        ],
+        [
+          48.83,
+          38.5
+        ],
+        [
+          70.04,
+          31.14
+        ],
+        [
+          110.67,
+          16.41
+        ],
+        [
+          136.35,
+          5.62
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-850495903",
+      "type": "path",
+      "pts": [
+        [
+          228.09,
+          -33.74
+        ],
+        [
+          220.57,
+          -39.63
+        ],
+        [
+          218.19,
+          -41.07
+        ],
+        [
+          215.83,
+          -40.77
+        ],
+        [
+          213.56,
+          -40.58
+        ],
+        [
+          208.22,
+          -41.54
+        ],
+        [
+          203.84,
+          -44.19
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-850495904",
+      "type": "path",
+      "pts": [
+        [
+          174.79,
+          25.1
+        ],
+        [
+          175.2,
+          14.61
+        ],
+        [
+          173.34,
+          2.64
+        ],
+        [
+          168.79,
+          -13.63
+        ],
+        [
+          164.78,
+          -26.59
+        ],
+        [
+          163.15,
+          -38.0
+        ],
+        [
+          163.3,
+          -42.13
+        ],
+        [
+          166.11,
+          -46.77
+        ],
+        [
+          168.41,
+          -48.17
+        ],
+        [
+          173.91,
+          -51.12
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-850495905",
+      "type": "residential",
+      "pts": [
+        [
+          301.49,
+          -195.66
+        ],
+        [
+          303.41,
+          -187.41
+        ],
+        [
+          308.15,
+          -179.54
+        ],
+        [
+          309.41,
+          -176.81
+        ],
+        [
+          309.49,
+          -174.09
+        ],
+        [
+          307.49,
+          -169.89
+        ],
+        [
+          293.18,
+          -152.29
+        ],
+        [
+          281.4,
+          -131.16
+        ],
+        [
+          276.58,
+          -131.01
+        ],
+        [
+          272.06,
+          -132.11
+        ],
+        [
+          258.19,
+          -148.98
+        ],
+        [
+          248.41,
+          -155.68
+        ],
+        [
+          214.3,
+          -171.69
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-850495910",
+      "type": "path",
+      "pts": [
+        [
+          230.91,
+          -25.52
+        ],
+        [
+          232.8,
+          -29.25
+        ],
+        [
+          230.54,
+          -31.6
+        ],
+        [
+          228.09,
+          -33.74
+        ],
+        [
+          229.35,
+          -36.9
+        ],
+        [
+          232.36,
+          -44.2
+        ],
+        [
+          234.58,
+          -47.99
+        ],
+        [
+          236.58,
+          -50.82
+        ],
+        [
+          237.76,
+          -52.73
+        ],
+        [
+          238.44,
+          -55.28
+        ],
+        [
+          240.11,
+          -58.55
+        ],
+        [
+          243.89,
+          -64.19
+        ],
+        [
+          248.77,
+          -75.05
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-850495911",
+      "type": "residential",
+      "pts": [
+        [
+          213.1,
+          79.59
+        ],
+        [
+          266.87,
+          40.49
+        ],
+        [
+          282.8,
+          27.6
+        ],
+        [
+          281.54,
+          23.19
+        ],
+        [
+          275.76,
+          14.86
+        ],
+        [
+          270.12,
+          8.02
+        ],
+        [
+          243.66,
+          -13.19
+        ],
+        [
+          235.21,
+          -22.39
+        ],
+        [
+          230.91,
+          -25.52
+        ],
+        [
+          226.09,
+          -26.7
+        ],
+        [
+          220.6,
+          -26.29
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-850960242",
+      "type": "path",
+      "pts": [
+        [
+          8.94,
+          263.02
+        ],
+        [
+          34.75,
+          247.93
+        ],
+        [
+          37.57,
+          245.72
+        ],
+        [
+          38.09,
+          243.95
+        ],
+        [
+          38.39,
+          240.74
+        ],
+        [
+          37.87,
+          238.28
+        ],
+        [
+          33.05,
+          230.25
+        ],
+        [
+          30.38,
+          226.23
+        ],
+        [
+          30.15,
+          224.95
+        ],
+        [
+          31.04,
+          220.5
+        ],
+        [
+          34.42,
+          214.2
+        ],
+        [
+          34.64,
+          212.39
+        ],
+        [
+          33.64,
+          209.75
+        ],
+        [
+          31.04,
+          198.29
+        ],
+        [
+          30.38,
+          196.3
+        ],
+        [
+          28.56,
+          193.33
+        ],
+        [
+          22.3,
+          185.81
+        ],
+        [
+          18.99,
+          181.32
+        ],
+        [
+          17.1,
+          177.27
+        ],
+        [
+          14.06,
+          167.33
+        ],
+        [
+          11.95,
+          160.44
+        ],
+        [
+          11.37,
+          151.09
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-850960243",
+      "type": "path",
+      "pts": [
+        [
+          196.33,
+          71.23
+        ],
+        [
+          163.37,
+          87.61
+        ],
+        [
+          133.87,
+          102.27
+        ],
+        [
+          101.62,
+          118.91
+        ],
+        [
+          98.06,
+          121.57
+        ],
+        [
+          92.13,
+          126.05
+        ],
+        [
+          88.42,
+          128.41
+        ],
+        [
+          84.42,
+          132.03
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-850960244",
+      "type": "path",
+      "pts": [
+        [
+          186.6,
+          53.45
+        ],
+        [
+          166.79,
+          41.44
+        ],
+        [
+          151.94,
+          29.85
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-850960268",
+      "type": "residential",
+      "pts": [
+        [
+          147.81,
+          30.98
+        ],
+        [
+          136.35,
+          5.62
+        ],
+        [
+          112.15,
+          -47.94
+        ],
+        [
+          98.69,
+          -73.12
+        ],
+        [
+          93.31,
+          -85.06
+        ],
+        [
+          81.9,
+          -113.7
+        ],
+        [
+          78.04,
+          -124.31
+        ],
+        [
+          72.12,
+          -135.94
+        ],
+        [
+          67.41,
+          -145.99
+        ],
+        [
+          64.92,
+          -149.64
+        ],
+        [
+          52.95,
+          -160.61
+        ],
+        [
+          40.68,
+          -170.85
+        ],
+        [
+          34.56,
+          -175.93
+        ],
+        [
+          28.74,
+          -180.61
+        ],
+        [
+          23.89,
+          -184.61
+        ],
+        [
+          17.04,
+          -190.54
+        ],
+        [
+          15.73,
+          -191.23
+        ],
+        [
+          13.7,
+          -191.83
+        ],
+        [
+          10.44,
+          -192.13
+        ],
+        [
+          6.06,
+          -191.72
+        ],
+        [
+          0.65,
+          -192.01
+        ],
+        [
+          -8.1,
+          -193.53
+        ],
+        [
+          -20.93,
+          -194.55
+        ],
+        [
+          -26.85,
+          -193.46
+        ],
+        [
+          -29.44,
+          -192.45
+        ],
+        [
+          -35.01,
+          -190.22
+        ],
+        [
+          -41.9,
+          -186.46
+        ],
+        [
+          -50.28,
+          -181.6
+        ],
+        [
+          -64.32,
+          -169.34
+        ],
+        [
+          -82.71,
+          -155.43
+        ],
+        [
+          -112.21,
+          -141.15
+        ],
+        [
+          -121.89,
+          -136.97
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-851544346",
+      "type": "path",
+      "pts": [
+        [
+          98.69,
+          -73.12
+        ],
+        [
+          89.76,
+          -75.19
+        ],
+        [
+          85.02,
+          -76.59
+        ],
+        [
+          83.24,
+          -76.71
+        ],
+        [
+          80.64,
+          -76.52
+        ],
+        [
+          76.56,
+          -75.27
+        ],
+        [
+          71.67,
+          -73.21
+        ],
+        [
+          66.04,
+          -71.59
+        ],
+        [
+          61.51,
+          -71.59
+        ],
+        [
+          56.33,
+          -73.13
+        ],
+        [
+          52.61,
+          -73.94
+        ],
+        [
+          49.35,
+          -73.13
+        ],
+        [
+          46.83,
+          -71.59
+        ],
+        [
+          43.95,
+          -70.7
+        ],
+        [
+          40.46,
+          -70.4
+        ],
+        [
+          37.71,
+          -71.29
+        ],
+        [
+          33.64,
+          -73.8
+        ],
+        [
+          29.26,
+          -74.83
+        ],
+        [
+          25.7,
+          -76.52
+        ],
+        [
+          22.08,
+          -79.61
+        ],
+        [
+          19.78,
+          -80.72
+        ],
+        [
+          15.7,
+          -80.94
+        ],
+        [
+          9.32,
+          -82.63
+        ],
+        [
+          4.58,
+          -84.77
+        ],
+        [
+          0.13,
+          -85.06
+        ],
+        [
+          -5.21,
+          -82.85
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-851544347",
+      "type": "path",
+      "pts": [
+        [
+          64.92,
+          -149.64
+        ],
+        [
+          63.34,
+          -161.57
+        ],
+        [
+          61.44,
+          -167.39
+        ],
+        [
+          56.25,
+          -177.69
+        ],
+        [
+          52.83,
+          -185.13
+        ],
+        [
+          51.51,
+          -191.69
+        ],
+        [
+          44.61,
+          -208.33
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-851544348",
+      "type": "path",
+      "pts": [
+        [
+          -115.49,
+          -75.63
+        ],
+        [
+          -80.23,
+          -76.23
+        ],
+        [
+          -68.52,
+          -75.35
+        ],
+        [
+          -59.32,
+          -77.32
+        ],
+        [
+          -54.88,
+          -78.87
+        ],
+        [
+          -45.9,
+          -83.22
+        ],
+        [
+          -36.2,
+          -86.24
+        ],
+        [
+          -24.33,
+          -92.5
+        ],
+        [
+          -12.03,
+          -97.13
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-851544349",
+      "type": "path",
+      "pts": [
+        [
+          -163.34,
+          -34.92
+        ],
+        [
+          -163.86,
+          -47.72
+        ],
+        [
+          -165.04,
+          -55.02
+        ],
+        [
+          -164.89,
+          -60.62
+        ],
+        [
+          -163.93,
+          -65.91
+        ],
+        [
+          -160.89,
+          -70.18
+        ],
+        [
+          -156.59,
+          -72.91
+        ],
+        [
+          -150.43,
+          -74.6
+        ],
+        [
+          -135.24,
+          -75.35
+        ],
+        [
+          -115.49,
+          -75.63
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-851544359",
+      "type": "path",
+      "pts": [
+        [
+          31.04,
+          198.29
+        ],
+        [
+          39.02,
+          193.8
+        ],
+        [
+          42.09,
+          192.7
+        ],
+        [
+          44.72,
+          190.67
+        ],
+        [
+          47.21,
+          189.05
+        ],
+        [
+          54.36,
+          185.81
+        ],
+        [
+          65.96,
+          180.55
+        ],
+        [
+          73.85,
+          177.27
+        ],
+        [
+          80.42,
+          175.54
+        ],
+        [
+          82.64,
+          173.99
+        ],
+        [
+          85.02,
+          173.51
+        ],
+        [
+          88.87,
+          173.15
+        ],
+        [
+          93.76,
+          173.18
+        ],
+        [
+          97.32,
+          173.4
+        ],
+        [
+          99.51,
+          173.11
+        ],
+        [
+          103.28,
+          171.85
+        ],
+        [
+          105.92,
+          170.49
+        ],
+        [
+          107.18,
+          169.32
+        ],
+        [
+          109.3,
+          167.18
+        ],
+        [
+          111.99,
+          165.15
+        ],
+        [
+          126.23,
+          154.55
+        ],
+        [
+          139.14,
+          145.35
+        ],
+        [
+          144.32,
+          141.23
+        ],
+        [
+          145.8,
+          138.73
+        ],
+        [
+          146.18,
+          136.44
+        ],
+        [
+          145.36,
+          126.28
+        ],
+        [
+          147.22,
+          115.97
+        ],
+        [
+          148.62,
+          111.92
+        ],
+        [
+          153.07,
+          105.51
+        ],
+        [
+          163.37,
+          87.61
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-851544360",
+      "type": "path",
+      "pts": [
+        [
+          112.15,
+          -47.94
+        ],
+        [
+          83.3,
+          -38.82
+        ],
+        [
+          67.66,
+          -32.63
+        ],
+        [
+          51.05,
+          -26.89
+        ],
+        [
+          24.67,
+          -19.31
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-852372850",
+      "type": "path",
+      "pts": [
+        [
+          -171.79,
+          -14.22
+        ],
+        [
+          -175.78,
+          8.16
+        ],
+        [
+          -178.31,
+          22.75
+        ],
+        [
+          -177.28,
+          35.12
+        ],
+        [
+          -174.68,
+          42.85
+        ],
+        [
+          -171.94,
+          45.5
+        ],
+        [
+          -169.12,
+          46.89
+        ],
+        [
+          -159.18,
+          47.26
+        ],
+        [
+          -152.66,
+          48.74
+        ],
+        [
+          -149.77,
+          51.16
+        ],
+        [
+          -148.43,
+          55.0
+        ],
+        [
+          -146.81,
+          67.44
+        ],
+        [
+          -145.99,
+          70.9
+        ],
+        [
+          -144.65,
+          72.01
+        ],
+        [
+          -136.05,
+          72.53
+        ],
+        [
+          -85.91,
+          67.7
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-852372853",
+      "type": "path",
+      "pts": [
+        [
+          -153.63,
+          115.46
+        ],
+        [
+          -160.52,
+          125.69
+        ],
+        [
+          -162.89,
+          129.81
+        ],
+        [
+          -163.7,
+          134.3
+        ],
+        [
+          -163.48,
+          142.47
+        ],
+        [
+          -162.6,
+          149.7
+        ],
+        [
+          -161.78,
+          158.23
+        ],
+        [
+          -160.27,
+          178.04
+        ]
+      ]
+    },
+    {
+      "id": "OSM-R-852372854",
+      "type": "path",
+      "pts": [
+        [
+          -181.12,
+          110.22
+        ],
+        [
+          -185.13,
+          114.5
+        ],
+        [
+          -187.21,
+          119.5
+        ],
+        [
+          -188.39,
+          155.15
+        ]
+      ]
+    }
+  ]
+};
+
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const DATA = window.SITE_DATA;
+    const PRESETS = {
+      murram:   { paveRate: 45000,  drainRate: 85000,  color: 0xc28e5c, roughness: 0.95, label: 'Compacted Murram' },
+      cabros:   { paveRate: 125000, drainRate: 120000, color: 0x64748b, roughness: 0.85, label: 'Cabros Pavers' },
+      concrete: { paveRate: 155000, drainRate: 120000, color: 0x94a3b8, roughness: 0.80, label: 'Reinforced Concrete' },
+      tarmac:   { paveRate: 185000, drainRate: 130000, color: 0x334155, roughness: 0.72, label: 'Asphalt Tarmac' }
+    };
+
+    // --- Elevation interpolation from SRTM 30m grid ---
+    const { xs: exs, zs: ezs, grid: egrid } = DATA.elevation;
+    const flatVals = egrid.flat();
+    const minElev = Math.min(...flatVals);
+    const maxElev = Math.max(...flatVals);
+    let vertExag = 1.5;
+
+    function getRawElev(x, z) {
+      // ezs goes North (-z) to South (+z), exs goes West (-x) to East (+x)
+      let i = 0;
+      while (i < ezs.length - 2 && z > ezs[i + 1]) i++;
+      let j = 0;
+      while (j < exs.length - 2 && x > exs[j + 1]) j++;
+      const z0 = ezs[i], z1 = ezs[i + 1];
+      const x0 = exs[j], x1 = exs[j + 1];
+      const tz = Math.max(0, Math.min(1, (z - z0) / (z1 - z0 || 1)));
+      const tx = Math.max(0, Math.min(1, (x - x0) / (x1 - x0 || 1)));
+      const v00 = egrid[i][j], v01 = egrid[i][j + 1];
+      const v10 = egrid[i + 1][j], v11 = egrid[i + 1][j + 1];
+      return (v00 * (1 - tx) * (1 - tz)) + (v01 * tx * (1 - tz)) + (v10 * (1 - tx) * tz) + (v11 * tx * tz);
+    }
+
+    function getY(x, z) {
+      return (getRawElev(x, z) - minElev) * vertExag;
+    }
+
+    // --- Three.js Setup ---
+    const wrap = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1017);
+    scene.fog = new THREE.FogExp2(0x0b1017, 0.0014);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.5, 1600);
+    camera.position.set(-140, 155, 165);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    wrap.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.target.set(-35, 12, 15);
+
+    // Lights
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.75));
+    const sun = new THREE.DirectionalLight(0xfff7ed, 1.45);
+    sun.position.set(140, 220, 110);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -220; sun.shadow.camera.right = 220;
+    sun.shadow.camera.top = 180; sun.shadow.camera.bottom = -180;
+    sun.shadow.camera.near = 20; sun.shadow.camera.far = 550;
+    scene.add(sun);
+
+    // Scene Layer Groups
+    const terrainGroup = new THREE.Group();
+    const plotsGroup = new THREE.Group();
+    const housesGroup = new THREE.Group();
+    const roadsBgGroup = new THREE.Group();
+    const targetRoadsGroup = new THREE.Group();
+    const corridorGroup = new THREE.Group();
+    const drainGroup = new THREE.Group();
+    scene.add(terrainGroup, plotsGroup, housesGroup, roadsBgGroup, targetRoadsGroup, corridorGroup, drainGroup);
+
+    const pickables = [];
+    const labelAnchors = [];
+    let selectedSegmentId = null;
+
+    // --- 1. Terrain Mesh ---
+    let terrainMesh = null;
+    function buildTerrain() {
+      terrainGroup.clear();
+      const xMin = exs[0], xMax = exs[exs.length - 1];
+      const zMin = ezs[0], zMax = ezs[ezs.length - 1];
+      const segX = 72, segZ = 52;
+      const geo = new THREE.PlaneGeometry(xMax - xMin, zMax - zMin, segX, segZ);
+      geo.rotateX(-Math.PI / 2);
+      const cx = (xMin + xMax) / 2, cz = (zMin + zMax) / 2;
+      geo.translate(cx, 0, cz);
+
+      const pos = geo.attributes.position;
+      const colors = new Float32Array(pos.count * 3);
+      const cLow = new THREE.Color(0x164e3b);   // drainage swale / low valley
+      const cMid = new THREE.Color(0x365336);   // mid slope
+      const cHigh = new THREE.Color(0x6b5c43);  // upper ridge
+
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i), vz = pos.getZ(i);
+        const e = getRawElev(vx, vz);
+        pos.setY(i, (e - minElev) * vertExag);
+        const t = Math.max(0, Math.min(1, (e - minElev) / (maxElev - minElev || 1)));
+        const col = t < 0.45
+          ? cLow.clone().lerp(cMid, t / 0.45)
+          : cMid.clone().lerp(cHigh, (t - 0.45) / 0.55);
+        colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.02 });
+      terrainMesh = new THREE.Mesh(geo, mat);
+      terrainMesh.receiveShadow = true;
+      terrainGroup.add(terrainMesh);
+
+      // Subtle grid helper at base
+      const wire = new THREE.Mesh(
+        geo,
+        new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.045 })
+      );
+      wire.position.y = 0.04;
+      terrainGroup.add(wire);
+    }
+
+    // --- Helper: polygon centroid & perimeter wall ---
+    function centroid(pts) {
+      let sx = 0, sz = 0;
+      for (const p of pts) { sx += p[0]; sz += p[1]; }
+      return [sx / pts.length, sz / pts.length];
+    }
+
+    function makeRibbonGeometry(pts, width, yOffset = 0.15) {
+      // Sample polyline finely so it hugs terrain
+      const dense = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const steps = Math.max(2, Math.ceil(dist / 3));
+        for (let s = 0; s < steps; s++) {
+          const t = s / steps;
+          dense.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        }
+      }
+      dense.push(pts[pts.length - 1]);
+
+      const positions = [];
+      const indices = [];
+      const half = width / 2;
+
+      for (let i = 0; i < dense.length; i++) {
+        const p = dense[i];
+        const prev = dense[Math.max(0, i - 1)];
+        const next = dense[Math.min(dense.length - 1, i + 1)];
+        let dx = next[0] - prev[0], dz = next[1] - prev[1];
+        const len = Math.hypot(dx, dz) || 1;
+        dx /= len; dz /= len;
+        const nx = -dz, nz = dx; // perpendicular
+        const lx = p[0] + nx * half, lz = p[1] + nz * half;
+        const rx = p[0] - nx * half, rz = p[1] - nz * half;
+        positions.push(lx, getY(lx, lz) + yOffset, lz);
+        positions.push(rx, getY(rx, rz) + yOffset, rz);
+        if (i < dense.length - 1) {
+          const base = i * 2;
+          indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // --- 2. Plots & Compound Walls ---
+    function buildPlots() {
+      plotsGroup.clear();
+      for (const plot of DATA.plots) {
+        const pts = plot.pts;
+        const [cxp, czp] = centroid(pts);
+        const baseY = getY(cxp, czp);
+
+        // Plot ground pad
+        const shape = new THREE.Shape();
+        pts.forEach((p, idx) => {
+          if (idx === 0) shape.moveTo(p[0], -p[1]);
+          else shape.lineTo(p[0], -p[1]);
+        });
+        shape.closePath();
+
+        const padGeo = new THREE.ShapeGeometry(shape);
+        padGeo.rotateX(-Math.PI / 2);
+        // Set per-vertex Y onto terrain
+        const pos = padGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const vx = pos.getX(i), vz = pos.getZ(i);
+          pos.setY(i, getY(vx, vz) + 0.08);
+        }
+        padGeo.computeVertexNormals();
+
+        const col = plot.frontingTarget ? 0x10b981 : 0x64748b;
+        const padMat = new THREE.MeshStandardMaterial({
+          color: col, transparent: true, opacity: plot.frontingTarget ? 0.22 : 0.12,
+          roughness: 0.9, depthWrite: false
+        });
+        const padMesh = new THREE.Mesh(padGeo, padMat);
+        padMesh.userData = {
+          kind: 'Plot',
+          title: plot.label,
+          details: `Parcel ID: ${plot.id}<br>Area: ~${plot.areaSqm} m²<br>Road Frontage: ${plot.frontingTarget ? '<b>Yes (shares road benefit)</b>' : 'Adjacent / Secondary'}<br>Avg Elev: ${getRawElev(cxp, czp).toFixed(1)} m ASL`
+        };
+        plotsGroup.add(padMesh);
+        pickables.push(padMesh);
+
+        // Compound perimeter wall segments
+        const wallMat = new THREE.MeshStandardMaterial({
+          color: plot.frontingTarget ? 0xd1fae5 : 0x94a3b8,
+          roughness: 0.85
+        });
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i], b = pts[(i + 1) % pts.length];
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+          const wallGeo = new THREE.BoxGeometry(len, 1.4, 0.28);
+          const wall = new THREE.Mesh(wallGeo, wallMat);
+          wall.position.set(mx, getY(mx, mz) + 0.7, mz);
+          wall.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+          wall.castShadow = true;
+          wall.receiveShadow = true;
+          plotsGroup.add(wall);
+        }
+
+        if (plot.frontingTarget) {
+          labelAnchors.push({
+            id: plot.id, text: `${plot.id}`, cls: 'plot',
+            pos: new THREE.Vector3(cxp, baseY + 2.5, czp)
+          });
+        }
+      }
+    }
+
+    // --- 3. Houses (Core + Outer OSM) ---
+    function buildHouses() {
+      housesGroup.clear();
+      const allHouses = [
+        ...DATA.coreHouses.map(h => ({ ...h, isCore: true })),
+        ...DATA.outerHouses.map(h => ({ ...h, label: `House (${h.id})`, areaSqm: null, isCore: false }))
+      ];
+
+      for (const h of allHouses) {
+        if (h.pts.length < 3) continue;
+        const [cxp, czp] = centroid(h.pts);
+        const groundY = getY(cxp, czp);
+
+        const shape = new THREE.Shape();
+        h.pts.forEach((p, idx) => {
+          if (idx === 0) shape.moveTo(p[0], -p[1]);
+          else shape.lineTo(p[0], -p[1]);
+        });
+        shape.closePath();
+
+        // Walls extrusion
+        const wallH = Math.max(0.5, (h.height || 4.0) - 0.8);
+        const wallGeo = new THREE.ExtrudeGeometry(shape, { depth: wallH, bevelEnabled: false });
+        wallGeo.rotateX(-Math.PI / 2);
+        const wallMat = new THREE.MeshStandardMaterial({
+          color: h.isCore ? 0xe2ddd5 : 0x9aa3ad,
+          roughness: 0.88
+        });
+        const wallMesh = new THREE.Mesh(wallGeo, wallMat);
+        wallMesh.position.y = groundY;
+        wallMesh.castShadow = true;
+        wallMesh.receiveShadow = true;
+
+        // Roof cap
+        const roofGeo = new THREE.ExtrudeGeometry(shape, {
+          depth: h.height < 1.2 ? 0.15 : 0.9,
+          bevelEnabled: true, bevelThickness: 0.45, bevelSize: 0.35, bevelSegments: 1
+        });
+        roofGeo.rotateX(-Math.PI / 2);
+        const roofMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(h.roofColor || '#7a7d82'),
+          roughness: 0.68, metalness: 0.15
+        });
+        const roofMesh = new THREE.Mesh(roofGeo, roofMat);
+        roofMesh.position.y = groundY + wallH;
+        roofMesh.castShadow = true;
+
+        const info = {
+          kind: 'Building',
+          title: h.label,
+          details: `${h.plotId ? `Plot: ${h.plotId}<br>` : ''}${h.areaSqm ? `Footprint: ~${h.areaSqm} m²<br>` : ''}Height: ~${h.height} m<br>Ground Elev: ${getRawElev(cxp, czp).toFixed(1)} m ASL`
+        };
+        wallMesh.userData = info;
+        roofMesh.userData = info;
+        housesGroup.add(wallMesh, roofMesh);
+        pickables.push(wallMesh, roofMesh);
+      }
+    }
+
+    // --- 4. Surrounding OSM Roads ---
+    function buildSurroundingRoads() {
+      roadsBgGroup.clear();
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x574c3e, roughness: 0.96, side: THREE.DoubleSide
+      });
+      for (const r of DATA.surroundingRoads) {
+        const w = r.type === 'residential' || r.type === 'unclassified' ? 3.8 : 1.8;
+        const geo = makeRibbonGeometry(r.pts, w, 0.09);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.receiveShadow = true;
+        roadsBgGroup.add(mesh);
+      }
+    }
+
+    // --- 5. Target Roads, Width Corridors & Drainage ---
+    function getSegmentPlanWidth(seg) {
+      const mode = document.getElementById('width-mode').value;
+      if (mode === 'auto') return seg.recommendedCarriageway;
+      return parseFloat(mode);
+    }
+
+    function buildTargetRoads() {
+      targetRoadsGroup.clear();
+      corridorGroup.clear();
+      drainGroup.clear();
+      // Remove previous road labels
+      for (let i = labelAnchors.length - 1; i >= 0; i--) {
+        if (labelAnchors[i].cls !== 'plot') labelAnchors.splice(i, 1);
+      }
+
+      const surf = document.getElementById('surface-type').value;
+      const drainMode = document.getElementById('drain-mode').value;
+      const preset = PRESETS[surf];
+
+      for (const seg of DATA.targetRoads) {
+        const w = getSegmentPlanWidth(seg);
+        const isSel = seg.id === selectedSegmentId;
+
+        // Clear wall-to-wall corridor band
+        const corGeo = makeRibbonGeometry(seg.pts, seg.corridorWidthAvg, 0.14);
+        const corMat = new THREE.MeshBasicMaterial({
+          color: seg.corridorWidthMin < 4.1 ? 0xef4444 : 0x38bdf8,
+          transparent: true, opacity: 0.22, side: THREE.DoubleSide
+        });
+        corridorGroup.add(new THREE.Mesh(corGeo, corMat));
+
+        // Carriageway surface ribbon
+        const roadGeo = makeRibbonGeometry(seg.pts, w, 0.24);
+        const roadMat = new THREE.MeshStandardMaterial({
+          color: isSel ? 0x38bdf8 : preset.color,
+          roughness: preset.roughness,
+          metalness: 0.08,
+          side: THREE.DoubleSide
+        });
+        const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+        roadMesh.receiveShadow = true;
+        roadMesh.userData = {
+          kind: 'Road Segment',
+          segId: seg.id,
+          title: `${seg.id}: ${seg.name}`,
+          details: `Length: <b>${seg.length} m</b><br>Clear Corridor: <b>${seg.corridorWidthMin}–${seg.corridorWidthMax} m</b> (avg ${seg.corridorWidthAvg} m)<br>Planned Road Width: <b>${w.toFixed(1)} m</b> (${(seg.length * w).toFixed(0)} m²)<br>Drainage Slope: ${seg.slopeNote}`
+        };
+        targetRoadsGroup.add(roadMesh);
+        pickables.push(roadMesh);
+
+        // Concrete side drains (offset parallel to road)
+        if (drainMode !== 'none') {
+          const sides = (drainMode === 'smart' && seg.corridorWidthMin >= 4.8) ? [-1, 1] : [1];
+          for (const side of sides) {
+            const offset = side * (w / 2 + 0.35);
+            const drainPts = offsetPolyline(seg.pts, offset);
+            const dGeo = makeRibbonGeometry(drainPts, 0.45, 0.27);
+            const dMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6, side: THREE.DoubleSide });
+            drainGroup.add(new THREE.Mesh(dGeo, dMat));
+          }
+        }
+
+        // Flow arrows along downhill direction
+        const midIdx = Math.floor(seg.pts.length / 2);
+        const pA = seg.pts[Math.max(0, midIdx - 1)];
+        const pB = seg.pts[Math.min(seg.pts.length - 1, midIdx)];
+        const mx = (pA[0] + pB[0]) / 2, mz = (pA[1] + pB[1]) / 2;
+        const my = getY(mx, mz);
+
+        // Compute true downhill direction from endpoints
+        const startP = seg.pts[0], endP = seg.pts[seg.pts.length - 1];
+        const eStart = getRawElev(startP[0], startP[1]);
+        const eEnd = getRawElev(endP[0], endP[1]);
+        const dirX = (eStart >= eEnd ? endP[0] - startP[0] : startP[0] - endP[0]);
+        const dirZ = (eStart >= eEnd ? endP[1] - startP[1] : startP[1] - endP[1]);
+        const arrowDir = new THREE.Vector3(dirX, -0.25, dirZ).normalize();
+        const arrow = new THREE.ArrowHelper(arrowDir, new THREE.Vector3(mx, my + 2.2, mz), 9, 0xf59e0b, 2.8, 1.8);
+        drainGroup.add(arrow);
+
+        labelAnchors.push({
+          id: seg.id,
+          text: `${seg.id}: ${seg.length}m × ${seg.corridorWidthMin}–${seg.corridorWidthMax}m`,
+          cls: seg.corridorWidthMin < 4.1 ? 'pinch' : 'road',
+          pos: new THREE.Vector3(mx, my + 3.8, mz)
+        });
+      }
+
+      // Outfall catch-pit marker at the eastern swale (end of R-4B)
+      const endPt = DATA.targetRoads[DATA.targetRoads.length - 1].pts.slice(-1)[0];
+      const pit = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.6, 1.6, 1.2, 16),
+        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.45 })
+      );
+      pit.position.set(endPt[0], getY(endPt[0], endPt[1]) + 0.6, endPt[1]);
+      drainGroup.add(pit);
+      labelAnchors.push({
+        id: 'OUTFALL',
+        text: 'Swale Drainage Outfall (~95.5m)',
+        cls: 'road',
+        pos: new THREE.Vector3(endPt[0], getY(endPt[0], endPt[1]) + 4.5, endPt[1])
+      });
+    }
+
+    function offsetPolyline(pts, offset) {
+      return pts.map((p, i) => {
+        const prev = pts[Math.max(0, i - 1)];
+        const next = pts[Math.min(pts.length - 1, i + 1)];
+        let dx = next[0] - prev[0], dz = next[1] - prev[1];
+        const len = Math.hypot(dx, dz) || 1;
+        dx /= len; dz /= len;
+        return [p[0] - dz * offset, p[1] + dx * offset];
+      });
+    }
+
+    // --- Budget & BoQ Calculation ---
+    function formatTZS(val) {
+      if (val >= 1e6) return (val / 1e6).toFixed(2) + ' M';
+      return Math.round(val).toLocaleString();
+    }
+
+    function computeBudget() {
+      const ratePave = parseFloat(document.getElementById('rate-pave').value) || 0;
+      const rateDrain = parseFloat(document.getElementById('rate-drain').value) || 0;
+      const contPct = (parseFloat(document.getElementById('rate-cont').value) || 0) / 100;
+      const fx = parseFloat(document.getElementById('rate-fx').value) || 2650;
+      const drainMode = document.getElementById('drain-mode').value;
+
+      let totalLen = 0, totalArea = 0, totalDrainLen = 0;
+      let hasBottleneck = false;
+      const segRows = [];
+
+      for (const seg of DATA.targetRoads) {
+        const w = getSegmentPlanWidth(seg);
+        if (w > seg.corridorWidthMin) hasBottleneck = true;
+        const area = seg.length * w;
+        let dLen = 0;
+        if (drainMode === 'single') dLen = seg.length;
+        else if (drainMode === 'smart') dLen = seg.corridorWidthMin >= 4.8 ? seg.length * 2 : seg.length;
+
+        const paveCost = area * ratePave;
+        const drainCost = dLen * rateDrain;
+        totalLen += seg.length;
+        totalArea += area;
+        totalDrainLen += dLen;
+        segRows.push({ seg, w, area, dLen, paveCost, drainCost, total: paveCost + drainCost });
+      }
+
+      const warnEl = document.getElementById('width-warning');
+      if (hasBottleneck) {
+        warnEl.style.display = 'block';
+        warnEl.innerHTML = '<b>Pinch-Gate Alert:</b> Selected road width exceeds the 3.5–4.0 m wall-to-wall gap at <b>R-1A (South Entrance)</b>. Requires wall setback or narrower gate section.';
+      } else {
+        warnEl.style.display = 'none';
+      }
+
+      const pavingSub = totalArea * ratePave;
+      const drainSub = totalDrainLen * rateDrain;
+      const clearingSub = totalLen * 12000; // bush clearing, grading & compaction prep
+      const outfallSub = drainMode === 'none' ? 0 : 3500000; // catch-pit + stone-pitched outfall + gate culvert slab
+      const subtotal = pavingSub + drainSub + clearingSub + outfallSub;
+      const contingency = subtotal * contPct;
+      const grandTotal = subtotal + contingency;
+
+      const frontingCount = DATA.plots.filter(p => p.frontingTarget).length || 14;
+      document.getElementById('kpi-len').textContent = `${totalLen.toFixed(1)} m`;
+      document.getElementById('kpi-area').textContent = `${Math.round(totalArea)} m²`;
+      document.getElementById('kpi-avgw').textContent = `Avg width ${(totalArea / totalLen).toFixed(2)} m`;
+      document.getElementById('kpi-tzs').textContent = `${formatTZS(grandTotal)} TZS`;
+      document.getElementById('kpi-usd').textContent = `≈ $${Math.round(grandTotal / fx).toLocaleString()} USD`;
+      document.getElementById('kpi-plot').textContent = `${formatTZS(grandTotal / frontingCount)} TZS`;
+      document.getElementById('kpi-plot-sub').textContent = `Split across ${frontingCount} plots`;
+      document.getElementById('leg-front-cnt').textContent = frontingCount;
+      document.getElementById('width-mode-lbl').textContent = document.getElementById('width-mode').value === 'auto' ? 'Auto-fit' : `${document.getElementById('width-mode').value} m`;
+
+      const surfLabel = PRESETS[document.getElementById('surface-type').value].label;
+      document.getElementById('boq-breakdown').innerHTML = `
+        <div class="boq-line"><span>1. Site Clearing &amp; Grading (${totalLen.toFixed(0)} m)</span><span>${Math.round(clearingSub).toLocaleString()}</span></div>
+        <div class="boq-line"><span>2. ${surfLabel} (${Math.round(totalArea)} m²)</span><span>${Math.round(pavingSub).toLocaleString()}</span></div>
+        <div class="boq-line"><span>3. Lined Storm Drains (${totalDrainLen.toFixed(0)} m)</span><span>${Math.round(drainSub).toLocaleString()}</span></div>
+        <div class="boq-line"><span>4. Catch-pit &amp; Swale Outfall</span><span>${Math.round(outfallSub).toLocaleString()}</span></div>
+        <div class="boq-line"><span>5. Contingency (${(contPct * 100).toFixed(0)}%)</span><span>${Math.round(contingency).toLocaleString()}</span></div>
+        <div class="boq-line total"><span>Total (TZS)</span><span>${Math.round(grandTotal).toLocaleString()} TZS</span></div>
+      `;
+
+      // Update Segment List tab
+      document.getElementById('segment-list').innerHTML = segRows.map(r => {
+        const s = r.seg;
+        const badgeCls = s.corridorWidthMin < 4.1 ? 'tight' : (s.corridorWidthMin < 4.6 ? 'warn' : 'ok');
+        const badgeTxt = s.corridorWidthMin < 4.1 ? 'Tight Pinch' : (s.corridorWidthMin < 4.6 ? 'Standard' : 'Wide');
+        return `
+          <div class="seg-card ${selectedSegmentId === s.id ? 'selected' : ''}" data-seg="${s.id}">
+            <div class="seg-head">
+              <span>${s.id} &bull; ${s.name}</span>
+              <span class="badge ${badgeCls}">${badgeTxt}</span>
+            </div>
+            <div class="seg-meta">
+              <span>Len: <b>${s.length} m</b></span>
+              <span>Corridor: <b>${s.corridorWidthMin}–${s.corridorWidthMax} m</b></span>
+              <span>Road: <b>${r.w.toFixed(1)} m</b></span>
+            </div>
+            <div class="seg-meta">
+              <span>${s.slopeNote}</span>
+              <span><b>${formatTZS(r.total)} TZS</b></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.seg-card').forEach(el => {
+        el.addEventListener('click', () => {
+          const seg = DATA.targetRoads.find(x => x.id === el.dataset.seg);
+          if (!seg) return;
+          selectedSegmentId = seg.id;
+          buildTargetRoads();
+          computeBudget();
+          const mid = seg.pts[Math.floor(seg.pts.length / 2)];
+          const ty = getY(mid[0], mid[1]);
+          controls.target.set(mid[0], ty, mid[1]);
+          camera.position.set(mid[0] - 45, ty + 55, mid[1] + 50);
+          document.getElementById('inspector-content').innerHTML =
+            `<b>${seg.id}: ${seg.name}</b><br>Length: ${seg.length} m | Corridor: ${seg.corridorWidthMin}–${seg.corridorWidthMax} m (avg ${seg.corridorWidthAvg} m)<br>Slope: ${seg.slopeNote}`;
+        });
+      });
+
+      window._latestBoQ = { segRows, totalLen, totalArea, totalDrainLen, clearingSub, pavingSub, drainSub, outfallSub, contingency, grandTotal, fx };
+    }
+
+    // Plots summary
+    const frontingPlots = DATA.plots.filter(p => p.frontingTarget);
+    document.getElementById('plots-summary').innerHTML =
+      `Mapped <b>${DATA.plots.length} compound plots</b> (${frontingPlots.length} directly fronting the proposed roads) and <b>${DATA.coreHouses.length + DATA.outerHouses.length} houses</b> across the neighborhood.<br><br>` +
+      frontingPlots.map(p => `&bull; <b>${p.id}</b>: ${p.label} (~${p.areaSqm} m²)`).join('<br>');
+
+    // --- Rebuild Full Scene ---
+    function rebuildAll() {
+      pickables.length = 0;
+      labelAnchors.length = 0;
+      buildTerrain();
+      buildPlots();
+      buildHouses();
+      buildSurroundingRoads();
+      buildTargetRoads();
+      computeBudget();
+    }
+    rebuildAll();
+
+    // --- Event Listeners ---
+    document.getElementById('surface-type').addEventListener('change', (e) => {
+      const p = PRESETS[e.target.value];
+      document.getElementById('rate-pave').value = p.paveRate;
+      document.getElementById('rate-drain').value = p.drainRate;
+      buildTargetRoads();
+      computeBudget();
+    });
+    ['width-mode', 'drain-mode'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        buildTargetRoads();
+        computeBudget();
+      });
+    });
+    ['rate-pave', 'rate-drain', 'rate-cont', 'rate-fx'].forEach(id => {
+      document.getElementById(id).addEventListener('input', computeBudget);
+    });
+
+    document.getElementById('btn-reset-rates').addEventListener('click', () => {
+      const p = PRESETS[document.getElementById('surface-type').value];
+      document.getElementById('rate-pave').value = p.paveRate;
+      document.getElementById('rate-drain').value = p.drainRate;
+      document.getElementById('rate-cont').value = 10;
+      document.getElementById('rate-fx').value = 2650;
+      computeBudget();
+    });
+
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      const b = window._latestBoQ;
+      if (!b) return;
+      const rows = [
+        ['Segment ID', 'Name', 'Length (m)', 'Min Corridor Width (m)', 'Max Corridor Width (m)', 'Planned Road Width (m)', 'Paved Area (sqm)', 'Drain Length (m)', 'Paving + Drain Cost (TZS)', 'Slope Note'],
+        ...b.segRows.map(r => [r.seg.id, `"${r.seg.name}"`, r.seg.length, r.seg.corridorWidthMin, r.seg.corridorWidthMax, r.w.toFixed(1), r.area.toFixed(1), r.dLen.toFixed(1), Math.round(r.total), `"${r.seg.slopeNote}"`]),
+        [],
+        ['Summary Item', '', '', '', '', '', '', '', 'Amount (TZS)', 'Amount (USD)'],
+        ['Site Clearing & Grading', '', '', '', '', '', '', '', Math.round(b.clearingSub), Math.round(b.clearingSub / b.fx)],
+        ['Roadway Paving', '', '', '', '', '', '', '', Math.round(b.pavingSub), Math.round(b.pavingSub / b.fx)],
+        ['Lined Storm Drains', '', '', '', '', '', '', '', Math.round(b.drainSub), Math.round(b.drainSub / b.fx)],
+        ['Swale Outfall & Catch-pit', '', '', '', '', '', '', '', Math.round(b.outfallSub), Math.round(b.outfallSub / b.fx)],
+        ['Contingency', '', '', '', '', '', '', '', Math.round(b.contingency), Math.round(b.contingency / b.fx)],
+        ['GRAND TOTAL', '', b.totalLen.toFixed(1), '', '', '', Math.round(b.totalArea), b.totalDrainLen.toFixed(1), Math.round(b.grandTotal), Math.round(b.grandTotal / b.fx)]
+      ];
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'kinzudi_road_boq.csv';
+      a.click();
+    });
+
+    // Exaggeration slider
+    document.getElementById('exag-slider').addEventListener('input', (e) => {
+      vertExag = parseFloat(e.target.value);
+      document.getElementById('exag-val').textContent = `${vertExag.toFixed(2).replace(/\.00$/, '')}×`;
+      rebuildAll();
+    });
+
+    // Layer toggles
+    document.getElementById('tog-plots').addEventListener('change', e => plotsGroup.visible = e.target.checked);
+    document.getElementById('tog-houses').addEventListener('change', e => housesGroup.visible = e.target.checked);
+    document.getElementById('tog-corridor').addEventListener('change', e => corridorGroup.visible = e.target.checked);
+    document.getElementById('tog-drain').addEventListener('change', e => drainGroup.visible = e.target.checked);
+    document.getElementById('tog-labels').addEventListener('change', e => {
+      document.getElementById('labels-layer').style.display = e.target.checked ? 'block' : 'none';
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab').forEach(t => {
+      t.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        ['budget', 'widths', 'drainage'].forEach(name => {
+          document.getElementById(`tab-${name}`).style.display = t.dataset.tab === name ? 'block' : 'none';
+        });
+      });
+    });
+
+    // Camera Presets
+    document.querySelectorAll('.cam-btns .btn').forEach(b => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('.cam-btns .btn').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        const m = b.dataset.cam;
+        if (m === 'iso') {
+          controls.target.set(-35, 12, 15);
+          camera.position.set(-140, 155, 165);
+        } else if (m === 'top') {
+          controls.target.set(-35, 12, 15);
+          camera.position.set(-35, 245, 15.01);
+        } else if (m === 'pinch') {
+          controls.target.set(-82, 22, 72);
+          camera.position.set(-112, 52, 118);
+        } else if (m === 'swale') {
+          controls.target.set(8, 12, 30);
+          camera.position.set(78, 65, 80);
+        }
+      });
+    });
+
+    // Raycasting for Click Inspector
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+    renderer.domElement.addEventListener('pointerdown', e => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+    renderer.domElement.addEventListener('pointerup', e => {
+      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 5) return;
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(pickables, false);
+      if (hits.length > 0) {
+        const ud = hits[0].object.userData;
+        if (ud && ud.title) {
+          document.getElementById('inspector-content').innerHTML =
+            `<div style="color:#38bdf8;font-weight:700;margin-bottom:3px;">${ud.kind}: ${ud.title}</div>${ud.details}`;
+          if (ud.segId) {
+            selectedSegmentId = ud.segId;
+            buildTargetRoads();
+            computeBudget();
+          }
+        }
+      }
+    });
+
+    // 3D HTML Labels Projection
+    const labelsLayer = document.getElementById('labels-layer');
+    const lblEls = new Map();
+    function updateLabels() {
+      const seen = new Set();
+      const showPlots = document.getElementById('tog-plots').checked;
+      for (const a of labelAnchors) {
+        if (a.cls === 'plot' && !showPlots) continue;
+        seen.add(a.id);
+        const v = a.pos.clone().project(camera);
+        let el = lblEls.get(a.id);
+        if (!el) {
+          el = document.createElement('div');
+          el.className = `lbl-3d ${a.cls}`;
+          el.textContent = a.text;
+          labelsLayer.appendChild(el);
+          lblEls.set(a.id, el);
+        } else if (el.textContent !== a.text) {
+          el.textContent = a.text;
+          el.className = `lbl-3d ${a.cls}`;
+        }
+        if (v.z > 1 || v.z < -1) {
+          el.style.display = 'none';
+        } else {
+          const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+          const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+          el.style.display = (sx > 60 && sx < window.innerWidth - 455 && sy > 80 && sy < window.innerHeight - 24) ? 'block' : 'none';
+          el.style.left = `${sx}px`;
+          el.style.top = `${sy}px`;
+        }
+      }
+      for (const [k, el] of lblEls.entries()) {
+        if (!seen.has(k)) { el.remove(); lblEls.delete(k); }
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      updateLabels();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
